@@ -10,18 +10,18 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 export function getItemColor(item) {
   if (item.category === "HFO" || (item.gwp < 50 && item.category !== "HC" && item.category !== "无机/自然工质")) {
-    return "#22f5d6"; // Aurora Cyan (4th-gen HFO / Ultra-low GWP)
+    return "#52c7b8"; // Soft Aurora Teal (4th-gen HFO / Ultra-low GWP)
   }
   if (item.category === "HC" || item.category === "无机/自然工质") {
-    return "#38bdf8"; // Pure Sky Ice Blue (Natural / Inorganic)
+    return "#5caad4"; // Calm Ice Sky Blue (Natural / Inorganic)
   }
   if (item.category === "CFC" || item.category === "HCFC") {
-    return "#fb7185"; // Coral Rose (Legacy HCFC / CFC)
+    return "#c96f82"; // Muted Coral Rose (Legacy HCFC / CFC)
   }
   if (item.gwp >= 3000 || item.category === "PFC") {
-    return "#fbbf24"; // Solar Amber Gold (High-GWP / Cryogenic / Specialty)
+    return "#cca45a"; // Soft Warm Amber (High-GWP / Cryogenic / Specialty)
   }
-  return "#a78bfa"; // Nebula Violet (Mainstream HFC / Zeotropic Blends)
+  return "#9082c9"; // Calm Nebula Violet (Mainstream HFC / Zeotropic Blends)
 }
 
 function createSoftGlowTexture() {
@@ -65,10 +65,10 @@ function createAtomBadgeTexture(symbol, atomicNum, accentHex) {
   ctx.textBaseline = "middle";
   ctx.fillText(atomicNum, 64, 34);
 
-  // Chemical element symbol
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = accentHex;
-  ctx.shadowBlur = 12;
+  // Chemical element symbol (soft, glare-free luminance)
+  ctx.fillStyle = "#c5d8ea";
+  ctx.shadowColor = "rgba(2, 6, 18, 0.85)";
+  ctx.shadowBlur = 4;
   ctx.font = '800 44px "SF Mono", "JetBrains Mono", Menlo, monospace';
   ctx.fillText(symbol, 64, 73);
 
@@ -183,21 +183,28 @@ function createLabelTexture(code, colorHex, featured) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Pure floating holographic glowing typography — zero rectangular border boxes!
+  // Pure floating low-glare holographic typography — crisp, eye-friendly, zero boxes!
   const fontSize = featured
-    ? code.length > 8 ? 36 : code.length > 6 ? 42 : 48
-    : code.length > 8 ? 26 : 31;
-  ctx.font = `${featured ? 800 : 700} ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, monospace`;
+    ? code.length > 8 ? 35 : code.length > 6 ? 40 : 45
+    : code.length > 8 ? 25 : 29;
+  ctx.font = `${featured ? 700 : 600} ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.shadowColor = colorHex;
-  ctx.shadowBlur = featured ? 22 : 10;
-  ctx.fillStyle = featured ? "#ffffff" : colorHex;
+
+  // Subtle dark shadow for razor-sharp readability without bright neon bloom glare
+  ctx.shadowColor = "rgba(2, 6, 18, 0.92)";
+  ctx.shadowBlur = featured ? 6 : 4;
+  ctx.lineWidth = featured ? 2.5 : 2;
+  ctx.strokeStyle = "rgba(3, 8, 22, 0.72)";
+  ctx.strokeText(code, w / 2, h / 2 + 1);
+
+  ctx.fillStyle = featured ? "#b9cde0" : colorHex;
+  ctx.globalAlpha = featured ? 0.92 : 0.82;
   ctx.fillText(code, w / 2, h / 2 + 1);
 
   if (featured) {
-    ctx.shadowBlur = 8;
-    ctx.globalAlpha = 0.55;
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.28;
     ctx.fillStyle = colorHex;
     ctx.fillText(code, w / 2, h / 2 + 1);
   }
@@ -273,15 +280,15 @@ export class CosmosEngine {
     this.renderer.setSize(this.width, this.height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 0.84;
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(this.width, this.height),
-      0.44, // crisp balanced bloom
-      0.46,
-      0.38
+      0.16, // calm refined micro-glow (no text glare)
+      0.32,
+      0.72
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -303,21 +310,21 @@ export class CosmosEngine {
     this._downPos = { x: 0, y: 0 };
     this._pinchDist = 0;
 
-    // 3. Dynamic 3D Lighting (Sculpts the metallic Carbon & glowing Fluorine atoms!)
-    this.scene.add(new THREE.AmbientLight(0x4a7bb5, 1.25));
-    const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.5);
+    // 3. Dynamic 3D Lighting (Balanced obsidian-lab contrast without harsh glare)
+    this.scene.add(new THREE.AmbientLight(0x3a6496, 0.78));
+    const keyLight = new THREE.DirectionalLight(0xcbe3f8, 0.92);
     keyLight.position.set(10, 14, 18);
     this.scene.add(keyLight);
 
-    this.lightCyan = new THREE.PointLight(0x22f5d6, 42, 48, 1.45);
+    this.lightCyan = new THREE.PointLight(0x1db8a6, 20, 46, 1.5);
     this.lightCyan.position.set(8, 6, 10);
     this.scene.add(this.lightCyan);
 
-    this.lightGold = new THREE.PointLight(0xfbbf24, 30, 42, 1.5);
+    this.lightGold = new THREE.PointLight(0xd99b32, 15, 40, 1.55);
     this.lightGold.position.set(-8, 7, -6);
     this.scene.add(this.lightGold);
 
-    this.lightViolet = new THREE.PointLight(0x818cf8, 28, 42, 1.5);
+    this.lightViolet = new THREE.PointLight(0x6d74d6, 15, 40, 1.55);
     this.lightViolet.position.set(0, -10, 7);
     this.scene.add(this.lightViolet);
 
@@ -421,11 +428,11 @@ export class CosmosEngine {
     this.starfield = new THREE.Points(
       geo,
       new THREE.PointsMaterial({
-        size: 0.42,
+        size: 0.30,
         map: this.glowTex,
         vertexColors: true,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.40,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -447,11 +454,11 @@ export class CosmosEngine {
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     this.snowSpeeds = speeds;
     this.snowMat = new THREE.PointsMaterial({
-      size: 0.34,
+      size: 0.26,
       map: this.glowTex,
-      color: 0xdbeafe,
+      color: 0x94b8db,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.14,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -478,10 +485,10 @@ export class CosmosEngine {
       new THREE.SphereGeometry(0.68, 32, 32),
       new THREE.MeshStandardMaterial({
         color: 0x0b1d36,
-        emissive: 0x0c4a6e,
-        emissiveIntensity: 0.85,
+        emissive: 0x0a3956,
+        emissiveIntensity: 0.42,
         metalness: 0.92,
-        roughness: 0.14,
+        roughness: 0.18,
       })
     );
     this.moleculeGroup.add(carbonMesh);
@@ -492,16 +499,16 @@ export class CosmosEngine {
         color: 0x38bdf8,
         wireframe: true,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.28,
       })
     );
     this.carbonWire = carbonWire;
     this.moleculeGroup.add(carbonWire);
 
     const cSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: badgeC, transparent: true, opacity: 0.95, depthWrite: false })
+      new THREE.SpriteMaterial({ map: badgeC, transparent: true, opacity: 0.76, depthWrite: false })
     );
-    cSprite.scale.set(0.86, 0.86, 1);
+    cSprite.scale.set(0.84, 0.84, 1);
     cSprite.position.set(0, 0, 0.84);
     this.moleculeGroup.add(cSprite);
 
@@ -514,26 +521,26 @@ export class CosmosEngine {
     ];
     const bondLen = 2.18;
     const fCoreMat = new THREE.MeshStandardMaterial({
-      color: 0x14b8a6,
-      emissive: 0x22f5d6,
-      emissiveIntensity: 0.95,
-      metalness: 0.65,
-      roughness: 0.15,
+      color: 0x0f766e,
+      emissive: 0x14b8a6,
+      emissiveIntensity: 0.38,
+      metalness: 0.72,
+      roughness: 0.24,
     });
     const fCloudMat = new THREE.MeshBasicMaterial({
-      color: 0x22f5d6,
+      color: 0x2dd4bf,
       wireframe: true,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.20,
     });
     const bondMat = new THREE.MeshStandardMaterial({
-      color: 0x7dd3fc,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.8,
+      color: 0x5ea3cc,
+      emissive: 0x0c749e,
+      emissiveIntensity: 0.35,
       metalness: 0.85,
-      roughness: 0.2,
+      roughness: 0.25,
     });
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xe0fffc });
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
 
     this.bondPulses = [];
     this.fClouds = [];
@@ -554,7 +561,7 @@ export class CosmosEngine {
 
       // Floating "9 F" chemical element badge beside each Fluorine atom
       const fBadge = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: badgeF, transparent: true, opacity: 0.95, depthWrite: false })
+        new THREE.SpriteMaterial({ map: badgeF, transparent: true, opacity: 0.74, depthWrite: false })
       );
       fBadge.scale.set(0.76, 0.76, 1);
       fBadge.position.copy(dir.clone().multiplyScalar(bondLen + 0.62));
@@ -580,16 +587,16 @@ export class CosmosEngine {
     const hexR = 3.05;
     const hexPts = [];
     const hexAtomMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x22f5d6,
-      emissiveIntensity: 0.75,
+      color: 0x2d8bb8,
+      emissive: 0x14b8a6,
+      emissiveIntensity: 0.34,
       metalness: 0.8,
-      roughness: 0.2,
+      roughness: 0.25,
     });
     const hexBondMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.28,
     });
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3;
@@ -615,7 +622,7 @@ export class CosmosEngine {
     ];
     orbitalSpecs.forEach((sp, idx) => {
       const gRing = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.65 });
+      const mat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.38 });
       for (let s = 0; s < sp.segs; s++) {
         const seg = new THREE.Mesh(new THREE.TorusGeometry(sp.r, 0.025, 8, 40, sp.arc), mat);
         seg.rotation.z = (s * Math.PI * 2) / sp.segs;
@@ -624,8 +631,8 @@ export class CosmosEngine {
       // Two opposing orbiting electrons riding each quantum shell
       for (let e = 0; e < 2; e++) {
         const elec = new THREE.Mesh(
-          new THREE.SphereGeometry(0.088, 10, 10),
-          new THREE.MeshBasicMaterial({ color: e === 0 ? 0xffffff : sp.col })
+          new THREE.SphereGeometry(0.08, 10, 10),
+          new THREE.MeshBasicMaterial({ color: e === 0 ? 0x93c5fd : sp.col })
         );
         elec.position.set(e === 0 ? sp.r : -sp.r, 0, 0);
         gRing.add(elec);
@@ -642,7 +649,7 @@ export class CosmosEngine {
       new THREE.MeshBasicMaterial({
         map: dialTex,
         transparent: true,
-        opacity: 0.68,
+        opacity: 0.38,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -704,7 +711,7 @@ export class CosmosEngine {
         map: this.glowTex,
         color: 0x38bdf8,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.28,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -769,9 +776,9 @@ export class CosmosEngine {
         new THREE.MeshStandardMaterial({
           color: strandColors[s],
           emissive: strandColors[s],
-          emissiveIntensity: 1.0,
+          emissiveIntensity: 0.45,
           transparent: true,
-          opacity: 0.62,
+          opacity: 0.46,
         })
       );
       helixG.add(tube);
@@ -803,11 +810,11 @@ export class CosmosEngine {
       new THREE.Mesh(
         new THREE.TubeGeometry(new THREE.CatmullRomCurve3(goldPts), 220, 0.085, 8, false),
         new THREE.MeshStandardMaterial({
-          color: 0xfef08a,
-          emissive: 0xf59e0b,
-          emissiveIntensity: 1.35,
-          roughness: 0.2,
-          metalness: 0.8,
+          color: 0xd9b86c,
+          emissive: 0xc27b14,
+          emissiveIntensity: 0.52,
+          roughness: 0.28,
+          metalness: 0.78,
         })
       )
     );
@@ -869,11 +876,11 @@ export class CosmosEngine {
       new THREE.Points(
         gGeo,
         new THREE.PointsMaterial({
-          size: 0.36,
+          size: 0.28,
           map: this.glowTex,
           vertexColors: true,
           transparent: true,
-          opacity: 0.65,
+          opacity: 0.36,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -925,13 +932,13 @@ export class CosmosEngine {
     const sphereIdxMap = new Map(interleaved.map((it, idx) => [it.id, idx]));
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-    const orbGeo = new THREE.IcosahedronGeometry(0.17, 1);
+    const orbGeo = new THREE.IcosahedronGeometry(0.155, 1);
     const orbMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.5,
-      roughness: 0.2,
-      metalness: 0.65,
+      color: 0xaec2d8,
+      emissive: 0x0c5b82,
+      emissiveIntensity: 0.18,
+      roughness: 0.38,
+      metalness: 0.55,
     });
     this.orbInstanced = new THREE.InstancedMesh(orbGeo, orbMat, n);
     this.orbInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -941,6 +948,7 @@ export class CosmosEngine {
     this.rootGroup.add(this.spriteGroup);
     this.clickableSprites = [];
     this._dummyObj = new THREE.Object3D();
+    this._tmpWorldPos = new THREE.Vector3();
 
     this.nodes = this.items.map((item, i) => {
       const si = sphereIdxMap.get(item.id);
@@ -1501,11 +1509,18 @@ export class CosmosEngine {
       if (isSel) selectedNode = nd;
 
       nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
-      const boost = 1 + (isSel ? 0.35 : isHov ? 0.25 : 0) + nd.pulse * 0.32;
+      const boost = 1 + (isSel ? 0.30 : isHov ? 0.22 : 0) + nd.pulse * 0.28;
       nd.sprite.scale.set(nd.baseScaleX * boost, nd.baseScaleY * boost, 1);
 
-      let targetOp = nd.matched ? (nd.item.featured ? 0.98 : 0.78) : 0.11;
-      if (isSel || isHov || nd.pulse > 0.15) targetOp = 1.0;
+      // Gentle 3D depth-based opacity: front models stay clear & calm, back models recede smoothly
+      this._tmpWorldPos.copy(nd.pos).applyQuaternion(this.rootGroup.quaternion);
+      const depthT = THREE.MathUtils.clamp((this._tmpWorldPos.z + 10.5) / 21.0, 0, 1);
+      let targetOp = nd.matched
+        ? nd.item.featured
+          ? 0.34 + depthT * 0.42
+          : 0.18 + depthT * 0.36
+        : 0.06;
+      if (isSel || isHov || nd.pulse > 0.15) targetOp = 0.90;
       nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * 0.12;
 
       this._dummyObj.position.copy(nd.pos);

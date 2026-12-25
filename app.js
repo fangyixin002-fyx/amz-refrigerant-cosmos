@@ -1,7 +1,7 @@
-import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225b";
-import { CosmosEngine } from "./engine3d.js?v=20261225b";
-import { soundEngine } from "./audio.js?v=20261225b";
-import { generateBrandPoster } from "./poster.js?v=20261225b";
+import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225e";
+import { CosmosEngine } from "./engine3d.js?v=20261225e";
+import { soundEngine } from "./audio.js?v=20261225e";
+import { generateBrandPoster } from "./poster.js?v=20261225e";
 
 // --- Bilingual Dictionary ---
 const I18N = {
