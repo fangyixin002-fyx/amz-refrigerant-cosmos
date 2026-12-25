@@ -1,0 +1,1565 @@
+// True WebGL 3D Engine powered by Three.js + UnrealBloomPass Post-Processing
+// 浙江埃美泽新材料有限公司 · 267 制冷剂星穹图谱 (AMZ Refrigerant Cosmos 3D)
+// Features: Free 360° Quaternion Directional Control + Sci-Fi Fluorochemical C-F4 Molecular Quantum Core
+
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+export function getItemColor(item) {
+  if (item.category === "HFO" || (item.gwp < 50 && item.category !== "HC" && item.category !== "无机/自然工质")) {
+    return "#22f5d6"; // Aurora Cyan (4th-gen HFO / Ultra-low GWP)
+  }
+  if (item.category === "HC" || item.category === "无机/自然工质") {
+    return "#38bdf8"; // Pure Sky Ice Blue (Natural / Inorganic)
+  }
+  if (item.category === "CFC" || item.category === "HCFC") {
+    return "#fb7185"; // Coral Rose (Legacy HCFC / CFC)
+  }
+  if (item.gwp >= 3000 || item.category === "PFC") {
+    return "#fbbf24"; // Solar Amber Gold (High-GWP / Cryogenic / Specialty)
+  }
+  return "#a78bfa"; // Nebula Violet (Mainstream HFC / Zeotropic Blends)
+}
+
+function createSoftGlowTexture() {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.25, "rgba(255,255,255,0.8)");
+  g.addColorStop(0.55, "rgba(255,255,255,0.22)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createAtomBadgeTexture(symbol, atomicNum, accentHex) {
+  const s = 128;
+  const c = document.createElement("canvas");
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, s, s);
+
+  // Subtle holographic circular badge
+  ctx.beginPath();
+  ctx.arc(64, 64, 48, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(4, 15, 36, 0.72)";
+  ctx.fill();
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Atomic number (top-left inside ring)
+  ctx.fillStyle = accentHex;
+  ctx.font = '700 18px "SF Mono", Menlo, monospace';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(atomicNum, 64, 34);
+
+  // Chemical element symbol
+  ctx.fillStyle = "#ffffff";
+  ctx.shadowColor = accentHex;
+  ctx.shadowBlur = 12;
+  ctx.font = '800 44px "SF Mono", "JetBrains Mono", Menlo, monospace';
+  ctx.fillText(symbol, 64, 73);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+function createChemTechDialTexture() {
+  const s = 1024;
+  const c = document.createElement("canvas");
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext("2d");
+  const cx = s / 2;
+  const cy = s / 2;
+
+  ctx.clearRect(0, 0, s, s);
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Outer precision spectrometer ticks (72 ticks)
+  for (let i = 0; i < 72; i++) {
+    const ang = (i / 72) * Math.PI * 2;
+    const maj = i % 6 === 0;
+    const r1 = maj ? 446 : 462;
+    const r2 = 486;
+    ctx.strokeStyle = maj ? "rgba(34, 245, 214, 0.9)" : "rgba(56, 189, 248, 0.42)";
+    ctx.lineWidth = maj ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+    ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+    ctx.stroke();
+  }
+
+  // Segmented holographic chemistry spectrometer arcs
+  const arcs = [
+    { r: 416, s: 0.15, e: 1.4, col: "rgba(34, 245, 214, 0.78)", w: 5 },
+    { r: 416, s: 2.0, e: 3.45, col: "rgba(56, 189, 248, 0.65)", w: 4 },
+    { r: 416, s: 4.15, e: 5.7, col: "rgba(129, 140, 248, 0.72)", w: 5 },
+    { r: 368, s: 0.6, e: 2.6, col: "rgba(251, 191, 36, 0.48)", w: 3 },
+    { r: 368, s: 3.5, e: 5.5, col: "rgba(34, 245, 214, 0.56)", w: 3 },
+  ];
+  arcs.forEach((a) => {
+    ctx.strokeStyle = a.col;
+    ctx.lineWidth = a.w;
+    ctx.beginPath();
+    ctx.arc(0, 0, a.r, a.s, a.e);
+    ctx.stroke();
+  });
+
+  // Organic-Chemistry Benzene / Fluorocarbon Hexagon with double-bond resonance bars!
+  const hexR = 304;
+  ctx.strokeStyle = "rgba(34, 245, 214, 0.65)";
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    const x = Math.cos(a) * hexR;
+    const y = Math.sin(a) * hexR;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  // Alternating inner double-bond segments (iconic chemistry ring!)
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i += 2) {
+    const a1 = (i * Math.PI) / 3;
+    const a2 = ((i + 1) * Math.PI) / 3;
+    const rIn = hexR * 0.86;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+    ctx.lineTo(Math.cos(a2) * rIn, Math.sin(a2) * rIn);
+    ctx.stroke();
+  }
+
+  // Telemetry chemistry markings placed cleanly around the ring
+  const labels = [
+    { txt: "9 · F · 18.998", ang: -Math.PI / 2 },
+    { txt: "C-F₄ · 109.5°", ang: Math.PI / 6 },
+    { txt: "AMZ FLUORO-CORE", ang: (5 * Math.PI) / 6 },
+  ];
+  ctx.font = '700 26px "SF Mono", Menlo, monospace';
+  ctx.fillStyle = "rgba(186, 230, 253, 0.88)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  labels.forEach((lb) => {
+    ctx.save();
+    ctx.rotate(lb.ang + Math.PI / 2);
+    ctx.fillText(lb.txt, 0, -392);
+    ctx.restore();
+  });
+
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLabelTexture(code, colorHex, featured) {
+  const w = featured ? 320 : 256;
+  const h = featured ? 96 : 76;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Pure floating holographic glowing typography — zero rectangular border boxes!
+  const fontSize = featured
+    ? code.length > 8 ? 36 : code.length > 6 ? 42 : 48
+    : code.length > 8 ? 26 : 31;
+  ctx.font = `${featured ? 800 : 700} ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = colorHex;
+  ctx.shadowBlur = featured ? 22 : 10;
+  ctx.fillStyle = featured ? "#ffffff" : colorHex;
+  ctx.fillText(code, w / 2, h / 2 + 1);
+
+  if (featured) {
+    ctx.shadowBlur = 8;
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = colorHex;
+    ctx.fillText(code, w / 2, h / 2 + 1);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+// Helper: create a 3D cylinder bond oriented cleanly from point A to point B
+function createBondCylinder(pA, pB, radius, material) {
+  const dir = new THREE.Vector3().subVectors(pB, pA);
+  const len = dir.length();
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 12), material);
+  mesh.position.copy(pA).add(pB).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return mesh;
+}
+
+// 8-way direction vector definitions (rotation axis in world space!)
+const DIR_AXES = {
+  right: { axis: new THREE.Vector3(0, 1, 0), zh: "缓速右旋", en: "Spin Right" },
+  left: { axis: new THREE.Vector3(0, -1, 0), zh: "缓速左旋", en: "Spin Left" },
+  up: { axis: new THREE.Vector3(-1, 0, 0), zh: "向上翻转", en: "Tilt Up" },
+  down: { axis: new THREE.Vector3(1, 0, 0), zh: "向下翻转", en: "Tilt Down" },
+  "diag-ur": { axis: new THREE.Vector3(-0.62, 0.78, 0).normalize(), zh: "右上斜旋", en: "Diag NE" },
+  "diag-ul": { axis: new THREE.Vector3(-0.62, -0.78, 0).normalize(), zh: "左上斜旋", en: "Diag NW" },
+  "diag-dr": { axis: new THREE.Vector3(0.62, 0.78, 0).normalize(), zh: "右下斜旋", en: "Diag SE" },
+  "diag-dl": { axis: new THREE.Vector3(0.62, -0.78, 0).normalize(), zh: "左下斜旋", en: "Diag SW" },
+};
+
+export class CosmosEngine {
+  constructor(canvas, items, callbacks = {}) {
+    this.canvas = canvas;
+    this.items = items;
+    this.onSelectItem = callbacks.onSelectItem || (() => {});
+    this.onIgniteStar = callbacks.onIgniteStar || (() => {});
+    this.onDirectionChange = callbacks.onDirectionChange || (() => {});
+
+    this.mode = "sphere";
+    this.filterFn = () => true;
+    this.exploredSet = new Set();
+    this.selectedId = null;
+    this.hoveredId = null;
+    this.starHovered = false;
+
+    this.time = 0;
+    this.clock = new THREE.Clock();
+    this.supernovaWave = -1;
+
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+
+    // 1. Scene, PerspectiveCamera, WebGLRenderer, UnrealBloom Post-Processing
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x030816);
+    this.scene.fog = new THREE.FogExp2(0x030816, 0.0145);
+
+    this.baseCamZ = this.width < 768 ? 36 : 30.5;
+    this.camera = new THREE.PerspectiveCamera(46, this.width / this.height, 0.1, 200);
+    this.camera.position.set(0, 0, this.baseCamZ);
+    this.targetCamZ = this.baseCamZ;
+    this.targetCamY = 0;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: "high-performance",
+      alpha: false,
+    });
+    this.renderer.setSize(this.width, this.height);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(this.width, this.height),
+      0.44, // crisp balanced bloom
+      0.46,
+      0.38
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    // 2. Free 360° Quaternion Rotation State (No polar lock! User controls exact direction & slow speed!)
+    this.autoRotateEnabled = true;
+    this.speedMultiplier = 0.38; // Very gentle serene default ("极慢")
+    this.baseSpinRate = 0.28;    // rad/s * multiplier => ~0.106 rad/s (1 full turn in ~59s!)
+    this.autoAxis = new THREE.Vector3(0, 1, 0);
+    this.currentDirKey = "right";
+    this.dragVelX = 0; // pitch velocity from flick
+    this.dragVelY = 0; // yaw velocity from flick
+    this.targetQuat = null; // smooth slerp target for focusOn / resetView
+
+    // Pointer / touch drag state
+    this.isDragging = false;
+    this.dragDist = 0;
+    this._lastPtr = { x: 0, y: 0 };
+    this._downPos = { x: 0, y: 0 };
+    this._pinchDist = 0;
+
+    // 3. Dynamic 3D Lighting (Sculpts the metallic Carbon & glowing Fluorine atoms!)
+    this.scene.add(new THREE.AmbientLight(0x4a7bb5, 1.25));
+    const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.5);
+    keyLight.position.set(10, 14, 18);
+    this.scene.add(keyLight);
+
+    this.lightCyan = new THREE.PointLight(0x22f5d6, 42, 48, 1.45);
+    this.lightCyan.position.set(8, 6, 10);
+    this.scene.add(this.lightCyan);
+
+    this.lightGold = new THREE.PointLight(0xfbbf24, 30, 42, 1.5);
+    this.lightGold.position.set(-8, 7, -6);
+    this.scene.add(this.lightGold);
+
+    this.lightViolet = new THREE.PointLight(0x818cf8, 28, 42, 1.5);
+    this.lightViolet.position.set(0, -10, 7);
+    this.scene.add(this.lightViolet);
+
+    this.glowTex = createSoftGlowTexture();
+    this.rootGroup = new THREE.Group();
+    // Slight initial aesthetic tilt
+    this.rootGroup.quaternion.setFromEuler(new THREE.Euler(0.14, 0, 0));
+    this.scene.add(this.rootGroup);
+
+    // 4. Build Rich 3D Elements
+    this._buildDeepSpaceStarfield();
+    this._buildCryoSnow();
+    this._buildCoreAndApexStar();
+    this._buildFormationGuides();
+    this._build267Nodes();
+    this._buildTargetingReticle();
+    this._buildSupernovaFX();
+
+    // 5. Interaction & Raycasting
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2(-99, -99);
+    this._bindEvents();
+    this._updateGuideVisibility();
+
+    // Start 60fps Loop
+    this._loop = this._loop.bind(this);
+    this._raf = requestAnimationFrame(this._loop);
+  }
+
+  // --- Public 360° Directional Control API ---
+  setSpinDirection(dirKey) {
+    const spec = DIR_AXES[dirKey];
+    if (!spec) return;
+    this.currentDirKey = dirKey;
+    this.autoAxis.copy(spec.axis).normalize();
+    this.autoRotateEnabled = true;
+    this.targetQuat = null;
+    // Give a gentle immediate nudge in the chosen direction so feedback feels instant
+    const nudge = new THREE.Quaternion().setFromAxisAngle(this.autoAxis, 0.08);
+    this.rootGroup.quaternion.premultiply(nudge);
+    this.onDirectionChange({ dirKey, paused: false, labelZh: spec.zh, labelEn: spec.en });
+  }
+
+  toggleAutoRotate() {
+    this.autoRotateEnabled = !this.autoRotateEnabled;
+    if (!this.autoRotateEnabled) {
+      this.dragVelX = 0;
+      this.dragVelY = 0;
+    }
+    const spec = DIR_AXES[this.currentDirKey] || { zh: "自由方向", en: "Free Axis" };
+    this.onDirectionChange({
+      dirKey: this.currentDirKey,
+      paused: !this.autoRotateEnabled,
+      labelZh: this.autoRotateEnabled ? spec.zh : "已暂停",
+      labelEn: this.autoRotateEnabled ? spec.en : "Paused",
+    });
+    return this.autoRotateEnabled;
+  }
+
+  setSpinSpeed(mult) {
+    this.speedMultiplier = Math.max(0.12, Math.min(2.5, mult));
+    if (!this.autoRotateEnabled) this.toggleAutoRotate();
+  }
+
+  resetView() {
+    const mob = this.width < 768 ? 1.2 : 1.0;
+    const tiltX = this.mode === "galaxy" ? 0.58 : this.mode === "sphere" ? 0.14 : 0.06;
+    this.targetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, 0));
+    this.targetCamZ = (this.mode === "tree" ? 32.5 : this.mode === "helix" ? 32.0 : 30.5) * mob;
+    this.targetCamY = 0;
+    this.dragVelX = 0;
+    this.dragVelY = 0;
+  }
+
+  _buildDeepSpaceStarfield() {
+    const count = 2400;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const palette = [
+      new THREE.Color("#e0f2fe"),
+      new THREE.Color("#22f5d6"),
+      new THREE.Color("#38bdf8"),
+      new THREE.Color("#a78bfa"),
+      new THREE.Color("#fde68a"),
+    ];
+    for (let i = 0; i < count; i++) {
+      const r = 24 + Math.random() * 68;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pos[i * 3 + 1] = r * Math.cos(phi);
+      pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      const c = palette[i % palette.length];
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    this.starfield = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        size: 0.42,
+        map: this.glowTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.scene.add(this.starfield);
+  }
+
+  _buildCryoSnow() {
+    const count = 1600;
+    const pos = new Float32Array(count * 3);
+    const speeds = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 34;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 28;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 34;
+      speeds[i] = 0.015 + Math.random() * 0.032;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    this.snowSpeeds = speeds;
+    this.snowMat = new THREE.PointsMaterial({
+      size: 0.34,
+      map: this.glowTex,
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.3,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.snowPoints = new THREE.Points(geo, this.snowMat);
+    this.scene.add(this.snowPoints);
+  }
+
+  _buildCoreAndApexStar() {
+    this.coreGroup = new THREE.Group();
+    this.rootGroup.add(this.coreGroup);
+
+    const badgeC = createAtomBadgeTexture("C", "6", "#38bdf8");
+    const badgeF = createAtomBadgeTexture("F", "9", "#22f5d6");
+
+    // =========================================================================
+    // 1. SCI-FI × CHEMISTRY CORE: "AMZ 氟碳四面体量子分子核 (C-F₄ Molecular Core)"
+    // =========================================================================
+    this.crystalSubgroup = new THREE.Group();
+    this.moleculeGroup = new THREE.Group();
+    this.crystalSubgroup.add(this.moleculeGroup);
+
+    // 1a. Central Carbon Atom (C) — Obsidian-Graphite Metallic Sphere + Tech Rim
+    const carbonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 32, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0x0b1d36,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.85,
+        metalness: 0.92,
+        roughness: 0.14,
+      })
+    );
+    this.moleculeGroup.add(carbonMesh);
+
+    const carbonWire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.76, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.45,
+      })
+    );
+    this.carbonWire = carbonWire;
+    this.moleculeGroup.add(carbonWire);
+
+    const cSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: badgeC, transparent: true, opacity: 0.95, depthWrite: false })
+    );
+    cSprite.scale.set(0.86, 0.86, 1);
+    cSprite.position.set(0, 0, 0.84);
+    this.moleculeGroup.add(cSprite);
+
+    // 1b. Four Tetrahedral Fluorine Atoms (F) at Exact 109.5° Chemistry Geometry + Glowing C-F Covalent Bonds
+    const tetDirs = [
+      new THREE.Vector3(1, 1, 1).normalize(),
+      new THREE.Vector3(1, -1, -1).normalize(),
+      new THREE.Vector3(-1, 1, -1).normalize(),
+      new THREE.Vector3(-1, -1, 1).normalize(),
+    ];
+    const bondLen = 2.18;
+    const fCoreMat = new THREE.MeshStandardMaterial({
+      color: 0x14b8a6,
+      emissive: 0x22f5d6,
+      emissiveIntensity: 0.95,
+      metalness: 0.65,
+      roughness: 0.15,
+    });
+    const fCloudMat = new THREE.MeshBasicMaterial({
+      color: 0x22f5d6,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.32,
+    });
+    const bondMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.8,
+      metalness: 0.85,
+      roughness: 0.2,
+    });
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xe0fffc });
+
+    this.bondPulses = [];
+    this.fClouds = [];
+
+    tetDirs.forEach((dir, idx) => {
+      const fPos = dir.clone().multiplyScalar(bondLen);
+
+      // Solid metallic-cyan Fluorine nucleus sphere
+      const fAtom = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 24), fCoreMat);
+      fAtom.position.copy(fPos);
+      this.moleculeGroup.add(fAtom);
+
+      // Translucent electron-shell wireframe around each Fluorine atom
+      const fCloud = new THREE.Mesh(new THREE.IcosahedronGeometry(0.54, 1), fCloudMat);
+      fCloud.position.copy(fPos);
+      this.moleculeGroup.add(fCloud);
+      this.fClouds.push(fCloud);
+
+      // Floating "9 F" chemical element badge beside each Fluorine atom
+      const fBadge = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: badgeF, transparent: true, opacity: 0.95, depthWrite: false })
+      );
+      fBadge.scale.set(0.76, 0.76, 1);
+      fBadge.position.copy(dir.clone().multiplyScalar(bondLen + 0.62));
+      this.moleculeGroup.add(fBadge);
+
+      // Dual parallel covalent bond rods (precision molecular schematic aesthetic!)
+      const perp = new THREE.Vector3(1, 0, 0).cross(dir);
+      if (perp.lengthSq() < 0.01) perp.set(0, 1, 0).cross(dir);
+      perp.normalize().multiplyScalar(0.065);
+
+      const b1 = createBondCylinder(perp.clone(), fPos.clone().add(perp), 0.042, bondMat);
+      const b2 = createBondCylinder(perp.clone().negate(), fPos.clone().sub(perp), 0.042, bondMat);
+      this.moleculeGroup.add(b1, b2);
+
+      // Glowing shared-electron-pair pulse traveling along the C-F covalent bond!
+      const pBead = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), pulseMat);
+      this.moleculeGroup.add(pBead);
+      this.bondPulses.push({ mesh: pBead, dir, phase: idx * 1.57 });
+    });
+
+    // 1c. Outer Organic-Chemistry Hexagonal Fluorocarbon Ring (6 Bond Tubes + 6 Corner Nodes)
+    this.hexRingGroup = new THREE.Group();
+    const hexR = 3.05;
+    const hexPts = [];
+    const hexAtomMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x22f5d6,
+      emissiveIntensity: 0.75,
+      metalness: 0.8,
+      roughness: 0.2,
+    });
+    const hexBondMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.48,
+    });
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const p = new THREE.Vector3(Math.cos(a) * hexR, 0, Math.sin(a) * hexR);
+      hexPts.push(p);
+      const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), hexAtomMat);
+      node.position.copy(p);
+      this.hexRingGroup.add(node);
+    }
+    for (let i = 0; i < 6; i++) {
+      const rod = createBondCylinder(hexPts[i], hexPts[(i + 1) % 6], 0.026, hexBondMat);
+      this.hexRingGroup.add(rod);
+    }
+    this.hexRingGroup.rotation.set(0.32, 0, 0.22);
+    this.crystalSubgroup.add(this.hexRingGroup);
+
+    // 1d. 3 Tilted Quantum Electron Orbitals (Bohr-Rutherford Chemistry meets Sci-Fi HUD)
+    this.coreRings = [];
+    const orbitalSpecs = [
+      { r: 2.85, col: 0x22f5d6, segs: 3, arc: 1.65, rx: 1.05, ry: 0.25 },
+      { r: 3.25, col: 0x38bdf8, segs: 4, arc: 1.15, rx: -0.92, ry: 1.05 },
+      { r: 3.65, col: 0x818cf8, segs: 2, arc: 2.4, rx: 0.42, ry: -0.95 },
+    ];
+    orbitalSpecs.forEach((sp, idx) => {
+      const gRing = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.65 });
+      for (let s = 0; s < sp.segs; s++) {
+        const seg = new THREE.Mesh(new THREE.TorusGeometry(sp.r, 0.025, 8, 40, sp.arc), mat);
+        seg.rotation.z = (s * Math.PI * 2) / sp.segs;
+        gRing.add(seg);
+      }
+      // Two opposing orbiting electrons riding each quantum shell
+      for (let e = 0; e < 2; e++) {
+        const elec = new THREE.Mesh(
+          new THREE.SphereGeometry(0.088, 10, 10),
+          new THREE.MeshBasicMaterial({ color: e === 0 ? 0xffffff : sp.col })
+        );
+        elec.position.set(e === 0 ? sp.r : -sp.r, 0, 0);
+        gRing.add(elec);
+      }
+      gRing.rotation.set(sp.rx, sp.ry, 0);
+      this.crystalSubgroup.add(gRing);
+      this.coreRings.push(gRing);
+    });
+
+    // 1e. Equatorial Chemistry Holographic Telemetry Spectrometer Dial ("9·F·18.998 | C-F4 · 109.5°")
+    const dialTex = createChemTechDialTexture();
+    const hudDial = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 7.2),
+      new THREE.MeshBasicMaterial({
+        map: dialTex,
+        transparent: true,
+        opacity: 0.68,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    hudDial.rotation.x = Math.PI / 2;
+    this.hudDial = hudDial;
+    this.crystalSubgroup.add(hudDial);
+
+    this.coreGroup.add(this.crystalSubgroup);
+
+    // =========================================================================
+    // 2. APEX FLUORO-MOLECULAR QUANTUM BEACON (Tree & Helix Modes)
+    // =========================================================================
+    this.starSubgroup = new THREE.Group();
+    const miniMol = new THREE.Group();
+    const miniC = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 24, 24),
+      new THREE.MeshStandardMaterial({
+        color: 0x0b1f3b,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 1.0,
+        metalness: 0.9,
+        roughness: 0.14,
+      })
+    );
+    miniMol.add(miniC);
+    tetDirs.forEach((d) => {
+      const p = d.clone().multiplyScalar(1.32);
+      const atom = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), fCoreMat);
+      atom.position.copy(p);
+      miniMol.add(atom);
+      miniMol.add(createBondCylinder(new THREE.Vector3(0, 0, 0), p, 0.042, bondMat));
+    });
+    this.apexStarMesh = miniMol;
+    this.starSubgroup.add(miniMol);
+
+    this.apexRings = [];
+    [
+      { r: 1.85, col: 0x22f5d6, rx: 1.1 },
+      { r: 2.2, col: 0xfbbf24, rx: -0.92 },
+    ].forEach((sp) => {
+      const rg = new THREE.Group();
+      for (let s = 0; s < 3; s++) {
+        const seg = new THREE.Mesh(
+          new THREE.TorusGeometry(sp.r, 0.03, 8, 32, 1.5),
+          new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.82 })
+        );
+        seg.rotation.z = (s * Math.PI * 2) / 3;
+        rg.add(seg);
+      }
+      rg.rotation.x = sp.rx;
+      this.starSubgroup.add(rg);
+      this.apexRings.push(rg);
+    });
+
+    const starCorona = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.5,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    starCorona.scale.set(4.8, 4.8, 1);
+    this.starSubgroup.add(starCorona);
+    this.coreGroup.add(this.starSubgroup);
+
+    // Invisible hitbox sphere for clicking the central chemical core
+    this.starHitbox = new THREE.Mesh(
+      new THREE.SphereGeometry(3.0, 12, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    this.coreGroup.add(this.starHitbox);
+  }
+
+  _buildFormationGuides() {
+    this.guides = {};
+
+    // A. SPHERE GUIDE
+    const sphereG = new THREE.Group();
+    const lattice = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(7.9, 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.075,
+      })
+    );
+    sphereG.add(lattice);
+    this.sphereLattice = lattice;
+
+    [
+      { r: 10.6, col: 0x22f5d6, rx: Math.PI * 0.42, ry: 0.25 },
+      { r: 11.4, col: 0x38bdf8, rx: Math.PI * 0.56, ry: -0.35 },
+      { r: 12.1, col: 0x818cf8, rx: Math.PI * 0.48, ry: 0.75 },
+    ].forEach((sp) => {
+      const torus = new THREE.Mesh(
+        new THREE.TorusGeometry(sp.r, 0.03, 12, 128),
+        new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.25 })
+      );
+      torus.rotation.set(sp.rx, sp.ry, 0);
+      sphereG.add(torus);
+    });
+    this.guides.sphere = sphereG;
+    this.rootGroup.add(sphereG);
+
+    // B. HELIX GUIDE
+    const helixG = new THREE.Group();
+    const strandColors = [0x22f5d6, 0x818cf8];
+    for (let s = 0; s < 2; s++) {
+      const pts = [];
+      for (let i = 0; i <= 120; i++) {
+        const t = i / 120;
+        const y = -8.6 + t * 17.2;
+        const ang = t * Math.PI * 7.5 + s * Math.PI;
+        pts.push(new THREE.Vector3(Math.cos(ang) * 5.4, y, Math.sin(ang) * 5.4));
+      }
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.085, 8, false),
+        new THREE.MeshStandardMaterial({
+          color: strandColors[s],
+          emissive: strandColors[s],
+          emissiveIntensity: 1.0,
+          transparent: true,
+          opacity: 0.62,
+        })
+      );
+      helixG.add(tube);
+    }
+    const rungGeo = new THREE.CylinderGeometry(0.032, 0.032, 10.8, 6);
+    const rungMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.22 });
+    for (let i = 0; i < 30; i++) {
+      const t = (i + 0.5) / 30;
+      const rung = new THREE.Mesh(rungGeo, rungMat);
+      rung.position.set(0, -8.4 + t * 16.8, 0);
+      rung.rotation.z = Math.PI / 2;
+      rung.rotation.y = -t * Math.PI * 7.5;
+      helixG.add(rung);
+    }
+    this.guides.helix = helixG;
+    this.rootGroup.add(helixG);
+
+    // C. CRYO-CRYSTAL TREE GUIDE
+    const treeG = new THREE.Group();
+    const goldPts = [];
+    for (let i = 0; i <= 160; i++) {
+      const t = i / 160;
+      const y = 7.9 - t * 16.2;
+      const r = 0.5 + Math.pow(t, 0.92) * 8.6;
+      const ang = t * Math.PI * 10.5;
+      goldPts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r));
+    }
+    treeG.add(
+      new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(goldPts), 220, 0.085, 8, false),
+        new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.35,
+          roughness: 0.2,
+          metalness: 0.8,
+        })
+      )
+    );
+    const cyanPts = [];
+    for (let i = 0; i <= 140; i++) {
+      const t = i / 140;
+      const y = 7.6 - t * 15.6;
+      const r = 0.55 + Math.pow(t, 0.92) * 8.0;
+      const ang = -t * Math.PI * 8.0 + Math.PI;
+      cyanPts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r));
+    }
+    treeG.add(
+      new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cyanPts), 180, 0.05, 8, false),
+        new THREE.MeshBasicMaterial({ color: 0x22f5d6, transparent: true, opacity: 0.45 })
+      )
+    );
+    const innerCone = new THREE.Mesh(
+      new THREE.ConeGeometry(7.2, 15.6, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, wireframe: true, transparent: true, opacity: 0.08 })
+    );
+    innerCone.position.y = -0.2;
+    treeG.add(innerCone);
+    const baseRing = new THREE.Mesh(
+      new THREE.TorusGeometry(8.9, 0.05, 10, 96),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
+    );
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.y = -8.4;
+    treeG.add(baseRing);
+    this.guides.tree = treeG;
+    this.rootGroup.add(treeG);
+
+    // D. GWP ORBITAL GALAXY GUIDE
+    const galG = new THREE.Group();
+    const gCount = 4200;
+    const gPos = new Float32Array(gCount * 3);
+    const gCol = new Float32Array(gCount * 3);
+    const cCore = new THREE.Color("#22f5d6");
+    const cMid = new THREE.Color("#818cf8");
+    const cRim = new THREE.Color("#fbbf24");
+    for (let i = 0; i < gCount; i++) {
+      const arm = i % 3;
+      const dist = Math.pow(Math.random(), 0.72) * 13.5 + 1.5;
+      const angle = (arm * Math.PI * 2) / 3 + dist * 0.42 + (Math.random() - 0.5) * (0.65 + dist * 0.04);
+      gPos[i * 3] = Math.cos(angle) * dist;
+      gPos[i * 3 + 1] = (Math.random() - 0.5) * (1.8 * (1 - dist / 16));
+      gPos[i * 3 + 2] = Math.sin(angle) * dist;
+      const t = Math.min(1, dist / 13.5);
+      const c = t < 0.5 ? cCore.clone().lerp(cMid, t * 2) : cMid.clone().lerp(cRim, (t - 0.5) * 2);
+      gCol[i * 3] = c.r;
+      gCol[i * 3 + 1] = c.g;
+      gCol[i * 3 + 2] = c.b;
+    }
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3));
+    gGeo.setAttribute("color", new THREE.BufferAttribute(gCol, 3));
+    galG.add(
+      new THREE.Points(
+        gGeo,
+        new THREE.PointsMaterial({
+          size: 0.36,
+          map: this.glowTex,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      )
+    );
+    [
+      { r: 4.8, col: 0x22f5d6 },
+      { r: 8.8, col: 0xa78bfa },
+      { r: 12.2, col: 0xfbbf24 },
+    ].forEach((lv) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(lv.r, 0.036, 10, 128),
+        new THREE.MeshBasicMaterial({ color: lv.col, transparent: true, opacity: 0.3 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      galG.add(ring);
+    });
+    this.guides.galaxy = galG;
+    this.rootGroup.add(galG);
+  }
+
+  _build267Nodes() {
+    const n = this.items.length;
+    const sortedByGwp = [...this.items].sort((a, b) => a.gwp - b.gwp);
+    const gwpRank = new Map(sortedByGwp.map((it, idx) => [it.id, idx / (n - 1)]));
+
+    const featured = this.items.filter((x) => x.featured);
+    const others = this.items.filter((x) => !x.featured);
+
+    const treeOrder = new Map();
+    featured.forEach((it, idx) => {
+      treeOrder.set(it.id, { t: (idx + 0.6) / (featured.length + 0.6), outer: true, k: idx });
+    });
+    others.forEach((it, idx) => {
+      treeOrder.set(it.id, { t: (idx + 0.5) / (others.length + 0.5), outer: false, k: idx });
+    });
+
+    const interleaved = [];
+    let fi = 0;
+    let ni = 0;
+    const step = n / Math.max(1, featured.length);
+    for (let k = 0; k < n; k++) {
+      if (fi < featured.length && (k >= fi * step || ni >= others.length)) {
+        interleaved.push(featured[fi++]);
+      } else {
+        interleaved.push(others[ni++]);
+      }
+    }
+    const sphereIdxMap = new Map(interleaved.map((it, idx) => [it.id, idx]));
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+    const orbGeo = new THREE.IcosahedronGeometry(0.17, 1);
+    const orbMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.5,
+      roughness: 0.2,
+      metalness: 0.65,
+    });
+    this.orbInstanced = new THREE.InstancedMesh(orbGeo, orbMat, n);
+    this.orbInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.rootGroup.add(this.orbInstanced);
+
+    this.spriteGroup = new THREE.Group();
+    this.rootGroup.add(this.spriteGroup);
+    this.clickableSprites = [];
+    this._dummyObj = new THREE.Object3D();
+
+    this.nodes = this.items.map((item, i) => {
+      const si = sphereIdxMap.get(item.id);
+      const colorHex = getItemColor(item);
+      const colorObj = new THREE.Color(colorHex);
+
+      // 1. SPHERE
+      const ySph = 1 - (si / (n - 1)) * 2;
+      const rSlice = Math.sqrt(Math.max(0, 1 - ySph * ySph));
+      const thetaSph = goldenAngle * si;
+      const radSph = item.featured ? 9.15 : 7.55 + (si % 5) * 0.28;
+      const sphere = new THREE.Vector3(
+        Math.cos(thetaSph) * rSlice * radSph,
+        ySph * radSph,
+        Math.sin(thetaSph) * rSlice * radSph
+      );
+
+      // 2. HELIX
+      const rank = 1 - gwpRank.get(item.id);
+      const strand = si % 2;
+      const hY = -8.2 + rank * 16.4;
+      const hAng = rank * Math.PI * 7.5 + strand * Math.PI;
+      const hRad = item.featured ? 5.95 : 4.8 + (si % 4) * 0.35;
+      const helix = new THREE.Vector3(Math.cos(hAng) * hRad, hY, Math.sin(hAng) * hRad);
+
+      // 3. CRYO-CRYSTAL TREE
+      const to = treeOrder.get(item.id);
+      const t = to.t;
+      const treeY = 7.4 - t * 15.5;
+      const maxConeR = 0.75 + Math.pow(t, 0.92) * 8.2;
+      const treeR = to.outer ? maxConeR * 1.03 : maxConeR * (0.56 + (i % 5) * 0.09);
+      const treeAng = to.k * goldenAngle * 2.1 + t * Math.PI * 9;
+      const tree = new THREE.Vector3(Math.cos(treeAng) * treeR, treeY, Math.sin(treeAng) * treeR);
+
+      // 4. GWP ORBITAL GALAXY
+      const logGwp = Math.log10(Math.max(1, item.gwp) + 1) / Math.log10(15000);
+      const galR = 4.2 + Math.min(1, logGwp) * 8.6 + ((i % 7) - 3) * 0.22;
+      const arm = i % 3;
+      const galAng = (arm * Math.PI * 2) / 3 + galR * 0.42 + i * 0.14;
+      const galY = ((i % 9) - 4) * 0.28 * (1.25 - galR / 18);
+      const galaxy = new THREE.Vector3(Math.cos(galAng) * galR, galY, Math.sin(galAng) * galR);
+
+      const tex = createLabelTexture(item.code, colorHex, item.featured);
+      const spMat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(spMat);
+      const baseScaleX = item.featured ? 2.5 : 1.58;
+      const baseScaleY = item.featured ? 0.74 : 0.47;
+      sprite.scale.set(baseScaleX, baseScaleY, 1);
+      sprite.position.copy(sphere);
+      sprite.userData = { nodeIndex: i, item };
+      this.spriteGroup.add(sprite);
+      this.clickableSprites.push(sprite);
+
+      this.orbInstanced.setColorAt(i, colorObj);
+
+      return {
+        index: i,
+        item,
+        colorHex,
+        colorObj,
+        pos: sphere.clone(),
+        vel: new THREE.Vector3(),
+        targets: { sphere, helix, tree, galaxy },
+        sprite,
+        baseScaleX,
+        baseScaleY,
+        pulse: 0,
+        matched: true,
+      };
+    });
+
+    if (this.orbInstanced.instanceColor) {
+      this.orbInstanced.instanceColor.needsUpdate = true;
+    }
+
+    const linePts = [];
+    const featNodes = this.nodes.filter((nd) => nd.item.featured);
+    for (let i = 0; i < featNodes.length; i++) {
+      for (let j = i + 1; j < featNodes.length; j++) {
+        if (featNodes[i].targets.sphere.distanceTo(featNodes[j].targets.sphere) < 4.5) {
+          linePts.push(featNodes[i].targets.sphere.clone(), featNodes[j].targets.sphere.clone());
+        }
+      }
+    }
+    this.guides.sphere.add(
+      new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(linePts),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.2 })
+      )
+    );
+  }
+
+  _buildTargetingReticle() {
+    // Soft luminous circular aura glow (no harsh rectangular box!)
+    this.reticleGroup = new THREE.Group();
+    const aura = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0x22f5d6,
+        transparent: true,
+        opacity: 0.45,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    aura.scale.set(2.4, 2.4, 1);
+    this.reticleGroup.add(aura);
+    this.reticleGroup.visible = false;
+    this.rootGroup.add(this.reticleGroup);
+  }
+
+  _buildSupernovaFX() {
+    this.shockwave = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1, 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x22f5d6,
+        wireframe: true,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.shockwave.visible = false;
+    this.rootGroup.add(this.shockwave);
+    this.shockwaveAge = -1;
+
+    const fCount = 420;
+    const fPos = new Float32Array(fCount * 3);
+    const fCol = new Float32Array(fCount * 3);
+    this.fwVels = [];
+    const cols = [
+      new THREE.Color("#fde047"),
+      new THREE.Color("#22f5d6"),
+      new THREE.Color("#38bdf8"),
+      new THREE.Color("#a78bfa"),
+    ];
+    for (let i = 0; i < fCount; i++) {
+      this.fwVels.push(new THREE.Vector3());
+      const c = cols[i % cols.length];
+      fCol[i * 3] = c.r;
+      fCol[i * 3 + 1] = c.g;
+      fCol[i * 3 + 2] = c.b;
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute("position", new THREE.BufferAttribute(fPos, 3));
+    fGeo.setAttribute("color", new THREE.BufferAttribute(fCol, 3));
+    this.fwMat = new THREE.PointsMaterial({
+      size: 0.65,
+      map: this.glowTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.fwPoints = new THREE.Points(fGeo, this.fwMat);
+    this.fwPoints.visible = false;
+    this.fwLife = 0;
+    this.rootGroup.add(this.fwPoints);
+  }
+
+  _spawn3DFireworks(originVec, speedScale = 1.0) {
+    const posAttr = this.fwPoints.geometry.getAttribute("position");
+    for (let i = 0; i < this.fwVels.length; i++) {
+      posAttr.setXYZ(i, originVec.x, originVec.y, originVec.z);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const spd = (0.14 + Math.random() * 0.34) * speedScale;
+      this.fwVels[i].set(
+        Math.sin(phi) * Math.cos(theta) * spd,
+        Math.cos(phi) * spd + 0.06,
+        Math.sin(phi) * Math.sin(theta) * spd
+      );
+    }
+    posAttr.needsUpdate = true;
+    this.fwPoints.visible = true;
+    this.fwLife = 1.0;
+    this.fwMat.opacity = 1.0;
+  }
+
+  _updateGuideVisibility() {
+    Object.entries(this.guides).forEach(([k, grp]) => {
+      grp.visible = k === this.mode;
+    });
+    const isApexMode = this.mode === "tree" || this.mode === "helix";
+    this.crystalSubgroup.visible = !isApexMode;
+    this.starSubgroup.visible = isApexMode;
+    this.snowMat.opacity = this.mode === "tree" ? 0.72 : 0.22;
+  }
+
+  setMode(mode) {
+    if (!["sphere", "helix", "tree", "galaxy"].includes(mode)) return;
+    this.mode = mode;
+    this._updateGuideVisibility();
+
+    for (const nd of this.nodes) {
+      nd.vel.add(
+        new THREE.Vector3(
+          (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * 0.45
+        )
+      );
+    }
+
+    const mob = this.width < 768 ? 1.2 : 1.0;
+    if (mode === "galaxy") {
+      this.targetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.58, 0, 0));
+      this.targetCamZ = 28.5 * mob;
+    } else if (mode === "tree") {
+      this.targetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, 0, 0));
+      this.targetCamZ = 32.5 * mob;
+    } else if (mode === "helix") {
+      this.targetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.05, 0, 0));
+      this.targetCamZ = 32.0 * mob;
+    } else {
+      this.targetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, 0, 0));
+      this.targetCamZ = 30.5 * mob;
+    }
+  }
+
+  setFilter(fn) {
+    this.filterFn = fn;
+    for (const nd of this.nodes) {
+      nd.matched = fn(nd.item);
+    }
+  }
+
+  setExplored(set) {
+    this.exploredSet = set;
+  }
+
+  focusOn(item) {
+    const nd = this.nodes.find((n) => n.item.id === item.id);
+    if (!nd) return;
+    this.selectedId = item.id;
+    nd.pulse = 1.0;
+
+    // Smoothly slerp the 3D rootGroup quaternion so this node rotates directly toward the viewer (+Z)!
+    const localDir = nd.targets[this.mode].clone().normalize();
+    if (localDir.lengthSq() > 0.001) {
+      this.targetQuat = new THREE.Quaternion().setFromUnitVectors(localDir, new THREE.Vector3(0, 0, 1));
+    }
+    this.targetCamZ = this.width < 768 ? 24 : 21.5;
+    this._spawn3DFireworks(nd.pos, 0.55);
+  }
+
+  igniteSupernova() {
+    this.supernovaWave = 0;
+    this.shockwave.visible = true;
+    this.shockwave.position.copy(this.coreGroup.position);
+    this.shockwave.scale.setScalar(0.5);
+    this.shockwave.material.opacity = 0.95;
+    this.shockwaveAge = 0;
+    this._spawn3DFireworks(this.coreGroup.position, 1.35);
+  }
+
+  _bindEvents() {
+    window.addEventListener("resize", () => {
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.camera.aspect = this.width / this.height;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(this.width, this.height);
+      this.composer.setSize(this.width, this.height);
+      this.bloomPass.setSize(this.width, this.height);
+    });
+
+    const updatePointer = (clientX, clientY) => {
+      this.pointer.x = (clientX / this.width) * 2 - 1;
+      this.pointer.y = -(clientY / this.height) * 2 + 1;
+    };
+
+    const startDrag = (x, y) => {
+      this.isDragging = true;
+      this.dragDist = 0;
+      this._downPos = { x, y };
+      this._lastPtr = { x, y };
+      this.targetQuat = null;
+      this.dragVelX = 0;
+      this.dragVelY = 0;
+    };
+
+    const moveDrag = (x, y) => {
+      const dx = x - this._lastPtr.x;
+      const dy = y - this._lastPtr.y;
+      this.dragDist += Math.hypot(dx, dy);
+      this._lastPtr = { x, y };
+
+      // True free 360° quaternion trackball rotation — zero pole locking!
+      const sens = 0.0062;
+      const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * sens);
+      const qPitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * sens);
+      this.rootGroup.quaternion.premultiply(qYaw);
+      this.rootGroup.quaternion.premultiply(qPitch);
+      this.rootGroup.quaternion.normalize();
+
+      // Store flick momentum & let user's drag direction dynamically steer continuous slow spin!
+      this.dragVelY = dx * 0.0045;
+      this.dragVelX = dy * 0.0045;
+      if (Math.hypot(dx, dy) > 2.2) {
+        // World rotation axis corresponding to dragging by (dx, dy) is (dy, dx, 0)
+        const dragAxis = new THREE.Vector3(dy, dx, 0);
+        if (dragAxis.lengthSq() > 0.01) {
+          this.autoAxis.copy(dragAxis.normalize());
+          this.currentDirKey = "custom";
+          this.onDirectionChange({
+            dirKey: "custom",
+            paused: !this.autoRotateEnabled,
+            labelZh: this.autoRotateEnabled ? "随手控向" : "已暂停",
+            labelEn: this.autoRotateEnabled ? "Custom Axis" : "Paused",
+          });
+        }
+      }
+    };
+
+    const endDrag = (x, y) => {
+      const wasTap = this.isDragging && this.dragDist < 9;
+      this.isDragging = false;
+      if (!wasTap) return;
+
+      updatePointer(x, y);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+
+      const starHits = this.raycaster.intersectObject(this.starHitbox, false);
+      if (starHits.length > 0) {
+        this.igniteSupernova();
+        this.onIgniteStar();
+        return;
+      }
+
+      const hits = this.raycaster.intersectObjects(this.clickableSprites, false);
+      const valid = hits.find((h) => {
+        const nd = this.nodes[h.object.userData.nodeIndex];
+        return nd && (nd.matched || nd.sprite.material.opacity > 0.25);
+      });
+      if (valid) {
+        const item = valid.object.userData.item;
+        this.focusOn(item);
+        this.onSelectItem(item);
+      }
+    };
+
+    // Mouse controls
+    this.canvas.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY));
+    window.addEventListener("mousemove", (e) => {
+      if (this.isDragging) {
+        moveDrag(e.clientX, e.clientY);
+        return;
+      }
+      updatePointer(e.clientX, e.clientY);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const starHits = this.raycaster.intersectObject(this.starHitbox, false);
+      if (starHits.length > 0) {
+        this.starHovered = true;
+        this.hoveredId = null;
+        this.canvas.style.cursor = "pointer";
+        return;
+      }
+      this.starHovered = false;
+      const hits = this.raycaster.intersectObjects(this.clickableSprites, false);
+      const valid = hits.find((h) => {
+        const nd = this.nodes[h.object.userData.nodeIndex];
+        return nd && (nd.matched || nd.sprite.material.opacity > 0.25);
+      });
+      this.hoveredId = valid ? valid.object.userData.item.id : null;
+      this.canvas.style.cursor = valid ? "pointer" : "grab";
+    });
+    window.addEventListener("mouseup", (e) => {
+      if (this.isDragging) endDrag(e.clientX, e.clientY);
+    });
+
+    // Touch controls (1-finger free 360° trackball + 2-finger pinch zoom)
+    this.canvas.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length === 2) {
+          this.isDragging = false;
+          this._pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        } else if (e.touches.length === 1) {
+          startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      },
+      { passive: true }
+    );
+    this.canvas.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (this._pinchDist > 0) {
+            this.targetCamZ = Math.max(9.5, Math.min(46, this.targetCamZ * (this._pinchDist / d)));
+          }
+          this._pinchDist = d;
+        } else if (this.isDragging && e.touches.length === 1) {
+          e.preventDefault();
+          moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      },
+      { passive: false }
+    );
+    this.canvas.addEventListener(
+      "touchend",
+      (e) => {
+        if (this.isDragging && e.changedTouches.length) {
+          endDrag(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+        this._pinchDist = 0;
+      },
+      { passive: true }
+    );
+
+    // Smooth Wheel Zoom (zoom right inside to admire the C-F4 Molecular Core!)
+    this.canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        this.targetCamZ = Math.max(9.5, Math.min(46, this.targetCamZ + e.deltaY * 0.018));
+      },
+      { passive: false }
+    );
+  }
+
+  _loop() {
+    this._raf = requestAnimationFrame(this._loop);
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.time += dt;
+
+    // 1. Camera Smooth Zoom & Free 360° Quaternion Rotation
+    this.camera.position.z += (this.targetCamZ - this.camera.position.z) * 0.08;
+    this.camera.position.y += (this.targetCamY - this.camera.position.y) * 0.08;
+    this.camera.lookAt(0, 0, 0);
+
+    if (!this.isDragging) {
+      if (this.targetQuat) {
+        this.rootGroup.quaternion.slerp(this.targetQuat, 0.075);
+        if (this.rootGroup.quaternion.angleTo(this.targetQuat) < 0.008) {
+          this.targetQuat = null;
+        }
+      } else {
+        // Apply residual flick momentum with silky damping
+        if (Math.abs(this.dragVelX) > 0.0001 || Math.abs(this.dragVelY) > 0.0001) {
+          const qY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.dragVelY);
+          const qX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.dragVelX);
+          this.rootGroup.quaternion.premultiply(qY);
+          this.rootGroup.quaternion.premultiply(qX);
+          this.dragVelX *= 0.92;
+          this.dragVelY *= 0.92;
+        }
+        // Serene slow auto-rotation along user-selected 3D axis
+        if (this.autoRotateEnabled) {
+          const stepAngle = this.baseSpinRate * this.speedMultiplier * dt;
+          const qAuto = new THREE.Quaternion().setFromAxisAngle(this.autoAxis, stepAngle);
+          this.rootGroup.quaternion.premultiply(qAuto);
+        }
+        this.rootGroup.quaternion.normalize();
+      }
+    }
+
+    // 2. Dynamic Lights, Starfield & Cryo-Snow
+    this.lightCyan.position.x = Math.cos(this.time * 0.45) * 11;
+    this.lightCyan.position.z = Math.sin(this.time * 0.45) * 11;
+    this.lightGold.position.x = Math.cos(-this.time * 0.35 + 2) * 10;
+    this.lightGold.position.z = Math.sin(-this.time * 0.35 + 2) * 10;
+    this.starfield.rotation.y += dt * 0.008;
+
+    const snowPos = this.snowPoints.geometry.getAttribute("position");
+    const fallMult = this.mode === "tree" ? 1.25 : 0.4;
+    for (let i = 0; i < this.snowSpeeds.length; i++) {
+      let y = snowPos.getY(i) - this.snowSpeeds[i] * fallMult;
+      if (y < -14) y = 14;
+      snowPos.setY(i, y);
+    }
+    snowPos.needsUpdate = true;
+
+    // 3. Sci-Fi × Fluorochemical C-F4 Core Kinetic Animation
+    const starTargetY = this.mode === "tree" ? 8.85 : this.mode === "helix" ? 9.45 : 0;
+    this.coreGroup.position.y += (starTargetY - this.coreGroup.position.y) * 0.09;
+    const corePulse = 1 + 0.035 * Math.sin(this.time * 2.8) + (this.starHovered ? 0.14 : 0);
+    this.coreGroup.scale.setScalar(corePulse);
+
+    // Gentle molecular vibration & rotation of the C-F4 tetrahedron
+    this.moleculeGroup.rotation.y += dt * 0.42;
+    this.moleculeGroup.rotation.x += dt * 0.18;
+    if (this.carbonWire) this.carbonWire.rotation.y -= dt * 0.7;
+    if (this.fClouds) {
+      this.fClouds.forEach((fc, i) => {
+        fc.rotation.y += dt * (0.9 + i * 0.15);
+        fc.rotation.x -= dt * 0.6;
+      });
+    }
+    // Shared electron pairs pulsing back and forth along each C-F covalent bond!
+    if (this.bondPulses) {
+      this.bondPulses.forEach((bp) => {
+        const t = 0.28 + 0.56 * (0.5 + 0.5 * Math.sin(this.time * 3.4 + bp.phase));
+        bp.mesh.position.copy(bp.dir).multiplyScalar(2.18 * t);
+      });
+    }
+    if (this.hexRingGroup) {
+      this.hexRingGroup.rotation.y -= dt * 0.28;
+    }
+    if (this.hudDial) {
+      this.hudDial.rotation.z -= dt * 0.22;
+    }
+    this.coreRings.forEach((ring, i) => {
+      ring.rotation.z += dt * (i % 2 === 0 ? 0.95 : -0.75) * (1 + i * 0.12);
+      ring.rotation.x += dt * (0.18 - i * 0.05);
+    });
+    this.apexStarMesh.rotation.y += dt * 0.9;
+    if (this.apexRings) {
+      this.apexRings.forEach((rg, i) => {
+        rg.rotation.z += dt * (i === 0 ? 1.3 : -1.0);
+        rg.rotation.y += dt * 0.35;
+      });
+    }
+
+    if (this.sphereLattice) this.sphereLattice.rotation.y -= dt * 0.04;
+    if (this.guides.tree.visible) this.guides.tree.rotation.y += dt * 0.12;
+    if (this.guides.galaxy.visible) this.guides.galaxy.rotation.y += dt * 0.06;
+
+    // 4. Spring-Morph all 267 3D Nodes & Orbs
+    const k = 0.075;
+    const damp = 0.80;
+    let selectedNode = null;
+
+    for (let i = 0; i < this.nodes.length; i++) {
+      const nd = this.nodes[i];
+      const tgt = nd.targets[this.mode];
+
+      nd.vel.x = (nd.vel.x + (tgt.x - nd.pos.x) * k) * damp;
+      nd.vel.y = (nd.vel.y + (tgt.y - nd.pos.y) * k) * damp;
+      nd.vel.z = (nd.vel.z + (tgt.z - nd.pos.z) * k) * damp;
+      nd.pos.add(nd.vel);
+
+      if (nd.pulse > 0) nd.pulse = Math.max(0, nd.pulse - dt * 1.2);
+      if (this.supernovaWave >= 0) {
+        const waveNorm = (9.5 - nd.pos.y) / 19.0;
+        if (Math.abs(this.supernovaWave - waveNorm) < 0.13) {
+          nd.pulse = 1.0;
+        }
+      }
+
+      const isSel = nd.item.id === this.selectedId;
+      const isHov = nd.item.id === this.hoveredId;
+      const isExp = this.exploredSet.has(nd.item.id);
+      if (isSel) selectedNode = nd;
+
+      nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
+      const boost = 1 + (isSel ? 0.35 : isHov ? 0.25 : 0) + nd.pulse * 0.32;
+      nd.sprite.scale.set(nd.baseScaleX * boost, nd.baseScaleY * boost, 1);
+
+      let targetOp = nd.matched ? (nd.item.featured ? 0.98 : 0.78) : 0.11;
+      if (isSel || isHov || nd.pulse > 0.15) targetOp = 1.0;
+      nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * 0.12;
+
+      this._dummyObj.position.copy(nd.pos);
+      const orbScale =
+        (nd.item.featured ? 1.2 : 0.7) *
+        (nd.matched ? 1.0 : 0.3) *
+        (1 + nd.pulse * 1.1 + (isExp ? 0.25 : 0) + (isSel ? 0.55 : 0));
+      this._dummyObj.scale.setScalar(orbScale);
+      this._dummyObj.rotation.set(this.time + i * 0.1, this.time * 0.7 + i * 0.2, 0);
+      this._dummyObj.updateMatrix();
+      this.orbInstanced.setMatrixAt(i, this._dummyObj.matrix);
+    }
+    this.orbInstanced.instanceMatrix.needsUpdate = true;
+
+    // 5. Targeting 3D Reticle
+    if (selectedNode) {
+      this.reticleGroup.visible = true;
+      this.reticleGroup.position.copy(selectedNode.pos);
+      this.reticleGroup.rotation.z += dt * 1.6;
+      this.reticleGroup.rotation.y += dt * 1.0;
+    } else {
+      this.reticleGroup.visible = false;
+    }
+
+    // 6. Supernova Wave & 3D Fireworks
+    if (this.supernovaWave >= 0) {
+      this.supernovaWave += dt * 1.35;
+      if (this.supernovaWave > 1.35) this.supernovaWave = -1;
+    }
+    if (this.shockwaveAge >= 0) {
+      this.shockwaveAge += dt * 1.4;
+      this.shockwave.scale.setScalar(0.6 + this.shockwaveAge * 16);
+      this.shockwave.rotation.y += dt * 2.0;
+      this.shockwave.material.opacity = Math.max(0, 0.85 * (1 - this.shockwaveAge));
+      if (this.shockwaveAge >= 1) {
+        this.shockwaveAge = -1;
+        this.shockwave.visible = false;
+      }
+    }
+    if (this.fwLife > 0) {
+      this.fwLife -= dt * 0.65;
+      const posAttr = this.fwPoints.geometry.getAttribute("position");
+      for (let i = 0; i < this.fwVels.length; i++) {
+        const v = this.fwVels[i];
+        posAttr.setXYZ(i, posAttr.getX(i) + v.x, posAttr.getY(i) + v.y, posAttr.getZ(i) + v.z);
+        v.y -= 0.0045;
+        v.multiplyScalar(0.982);
+      }
+      posAttr.needsUpdate = true;
+      this.fwMat.opacity = Math.max(0, this.fwLife);
+      if (this.fwLife <= 0) this.fwPoints.visible = false;
+    }
+
+    // 7. Render with Real UnrealBloom!
+    this.composer.render();
+  }
+}

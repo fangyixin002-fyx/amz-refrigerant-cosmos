@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>浙江埃美泽新材料 · 267 制冷剂星穹图谱 | AMZ Refrigerant Cosmos</title>
+  <meta name="description" content="浙江埃美泽新材料有限公司出品：267 个制冷剂型号 3D 交互星穹图谱，支持 360° 自由控向、四维形态变形、物性参数与施工注意事项查询、自定义对比及方经理微信一键询价。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="浙江埃美泽新材料 · 267 制冷剂 3D 星穹图谱" />
+  <meta property="og:description" content="267 个 ASHRAE 制冷剂 3D 交互图谱 · 物性参数/GWP/ODP/施工注意事项 · 免费自定义对比 · 询价联系 18767061234 方经理" />
+  <meta name="theme-color" content="#030714" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpolygon points='20,2 36,11 36,29 20,38 4,29 4,11' stroke='%2322f5d6' stroke-width='2.5' fill='%23071430'/%3E%3Cpolygon points='20,9 30,27 10,27' stroke='%2338bdf8' stroke-width='2' fill='rgba(34,245,214,0.18)'/%3E%3Ccircle cx='20' cy='21' r='3.5' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css?v=20261225d" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D Canvas Stage -->
+  <canvas id="cosmosCanvas"></canvas>
+
+  <!-- Subtle Ambient Vignette & Noise Overlay -->
+  <div class="ambient-overlay" aria-hidden="true"></div>
+
+  <!-- Top Header HUD -->
+  <header class="hud-top">
+    <div class="brand-cluster">
+      <div class="brand-emblem" title="浙江埃美泽新材料有限公司">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="amzGrad" x1="0" y1="0" x2="40" y2="40">
+              <stop offset="0%" stop-color="#22f5d6"/>
+              <stop offset="55%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#818cf8"/>
+            </linearGradient>
+          </defs>
+          <polygon points="20,2 36,11 36,29 20,38 4,29 4,11" stroke="url(#amzGrad)" stroke-width="2" fill="rgba(14,32,68,0.65)"/>
+          <polygon points="20,9 30,27 10,27" stroke="#22f5d6" stroke-width="1.8" fill="rgba(34,245,214,0.12)"/>
+          <circle cx="20" cy="21" r="3" fill="#fbbf24"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title" data-i18n="company">浙江埃美泽新材料有限公司</div>
+        <div class="brand-sub">
+          <span class="badge-live"></span>
+          <span data-i18n="subtitle">267 制冷剂星穹图谱 · AMZ COSMOS</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnContact" class="glass-pill contact-cta-pill" title="业务询价与微信联系">
+        <span>📞</span>
+        <span data-i18n="btnInquiryTop">询价联系 · 方经理</span>
+      </button>
+      <button id="btnProgress" class="glass-pill progress-pill" title="探索进度">
+        <span class="spark-dot"></span>
+        <span id="progressText">0 / 267</span>
+      </button>
+      <button id="btnSearch" class="glass-icon-btn" title="搜索型号或用途" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </button>
+      <button id="btnCompare" class="glass-icon-btn compare-trigger" title="参数横向对比" aria-label="Compare">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+        </svg>
+        <span id="compareBadge" class="mini-badge hidden">0</span>
+      </button>
+      <button id="btnSound" class="glass-icon-btn" title="冰晶音效开关" aria-label="Toggle Sound">
+        <svg id="iconSoundOn" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg id="iconSoundOff" class="hidden" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+      <button id="btnLang" class="glass-pill lang-pill">EN</button>
+    </div>
+  </header>
+
+  <!-- Filter Bar (Floating top-center on desktop, scrollable strip below header on mobile) -->
+  <nav class="filter-bar" aria-label="Category Filters">
+    <button class="filter-chip active" data-filter="all" data-i18n="filterAll">全部 267</button>
+    <button class="filter-chip" data-filter="featured" data-i18n="filterFeatured">明星主推</button>
+    <button class="filter-chip" data-filter="hfo" data-i18n="filterHfo">第四代 HFO</button>
+    <button class="filter-chip" data-filter="lowgwp" data-i18n="filterLowGwp">超低 GWP &lt;150</button>
+    <button class="filter-chip" data-filter="a1" data-i18n="filterA1">A1 安全不燃</button>
+    <button class="filter-chip" data-filter="natural" data-i18n="filterNatural">自然工质</button>
+  </nav>
+
+  <!-- Floating Interactive Hint -->
+  <div id="stageHint" class="stage-hint">
+    <span data-i18n="hint">任意方向 360° 拖拽控向 · 右下角切换旋转方向与速度 · 点击探索物性 ✨</span>
+  </div>
+
+  <!-- 3D Directional Rotation Control Pad (Bottom-Right) -->
+  <aside class="rot-pad" aria-label="3D Rotation Direction Controls">
+    <div class="rot-pad-title">
+      <span data-i18n="rotTitle">360° 立体控向</span>
+      <span id="rotDirLabel" class="rot-dir-badge">缓速右旋</span>
+    </div>
+    <div class="rot-dpad">
+      <button class="rot-btn" data-dir="diag-ul" title="左上斜旋">↖</button>
+      <button class="rot-btn" data-dir="up" title="向上翻转">↑</button>
+      <button class="rot-btn" data-dir="diag-ur" title="右上斜旋">↗</button>
+      <button class="rot-btn" data-dir="left" title="向左旋转">←</button>
+      <button id="btnRotPause" class="rot-btn rot-center" title="暂停 / 继续自动旋转">⏸</button>
+      <button class="rot-btn active" data-dir="right" title="向右旋转">→</button>
+      <button class="rot-btn" data-dir="diag-dl" title="左下斜旋">↙</button>
+      <button class="rot-btn" data-dir="down" title="向下翻转">↓</button>
+      <button class="rot-btn" data-dir="diag-dr" title="右下斜旋">↘</button>
+    </div>
+    <div class="rot-speed-row">
+      <button class="spd-btn active" data-spd="0.38" data-i18n="spdSlow">极慢</button>
+      <button class="spd-btn" data-spd="0.72" data-i18n="spdGentle">舒缓</button>
+      <button class="spd-btn" data-spd="1.35" data-i18n="spdCruise">巡航</button>
+      <button id="btnRotReset" class="spd-btn" title="重置居中视角">⌖</button>
+    </div>
+  </aside>
+
+  <!-- Legend (Desktop bottom-left) -->
+  <aside class="color-legend" aria-label="Color Legend">
+    <div class="legend-item"><span class="dot dot-hfo"></span><span data-i18n="legHfo">第四代 HFO / 低碳</span></div>
+    <div class="legend-item"><span class="dot dot-nat"></span><span data-i18n="legNat">自然/无机工质</span></div>
+    <div class="legend-item"><span class="dot dot-hfc"></span><span data-i18n="legHfc">HFC / 主流混配</span></div>
+    <div class="legend-item"><span class="dot dot-high"></span><span data-i18n="legHigh">高GWP / 深冷特种</span></div>
+    <div class="legend-item"><span class="dot dot-leg"></span><span data-i18n="legLeg">历史 HCFC / CFC</span></div>
+  </aside>
+
+  <!-- Bottom Control Dock: 4 3D Morphing Formations + Ignite Star Button -->
+  <footer class="hud-bottom">
+    <div class="mode-dock" role="tablist" aria-label="3D Formation Modes">
+      <button class="mode-btn active" data-mode="sphere" role="tab" aria-selected="true">
+        <span class="mode-icon">◎</span>
+        <span class="mode-label" data-i18n="modeSphere">分子星穹</span>
+      </button>
+      <button class="mode-btn" data-mode="helix" role="tab" aria-selected="false">
+        <span class="mode-icon">⧖</span>
+        <span class="mode-label" data-i18n="modeHelix">双螺旋链</span>
+      </button>
+      <button class="mode-btn" data-mode="tree" role="tab" aria-selected="false">
+        <span class="mode-icon">▲</span>
+        <span class="mode-label" data-i18n="modeTree">冰晶星塔</span>
+      </button>
+      <button class="mode-btn" data-mode="galaxy" role="tab" aria-selected="false">
+        <span class="mode-icon">✦</span>
+        <span class="mode-label" data-i18n="modeGalaxy">GWP 星河</span>
+      </button>
+    </div>
+
+    <div class="action-dock">
+      <button id="btnRandom" class="dock-secondary-btn" title="随机探索一个型号">
+        <span data-i18n="btnRandom">随机探索</span>
+      </button>
+      <button id="btnIgniteStar" class="ignite-star-btn">
+        <span class="star-glow-icon">★</span>
+        <span data-i18n="btnStar">点亮核心</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Refrigerant Detail Dossier Card (Slide-over / Bottom Sheet) -->
+  <section id="detailModal" class="detail-sheet hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="detailModal"></div>
+    <div class="sheet-card">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <div class="detail-badges" id="detailBadges"></div>
+          <h2 class="detail-code" id="detailCode">R1234yf</h2>
+          <p class="detail-name" id="detailName">2,3,3,3-四氟丙烯</p>
+        </div>
+        <button class="close-btn" data-close="detailModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="formula-box">
+          <span class="label-cap" data-i18n="lblFormula">化学分子式 / 组分配比</span>
+          <div class="formula-val" id="detailFormula">CF3CF=CH2</div>
+        </div>
+
+        <!-- GWP & ODP Visual Gauges -->
+        <div class="eco-panel">
+          <div class="gwp-block">
+            <div class="eco-top">
+              <span class="label-cap">GWP (100yr)</span>
+              <span class="gwp-number" id="detailGwp">1</span>
+            </div>
+            <div class="gwp-track">
+              <div class="gwp-fill" id="detailGwpBar"></div>
+            </div>
+            <div class="eco-sub" id="detailGwpNote">超低碳环保先锋</div>
+          </div>
+          <div class="odp-block">
+            <span class="label-cap">ODP</span>
+            <div class="odp-value" id="detailOdp">0.000</div>
+            <div class="odp-tag" id="detailOdpTag">零臭氧消耗</div>
+          </div>
+        </div>
+
+        <!-- Thermophysical Specs Grid -->
+        <div class="specs-grid">
+          <div class="spec-cell">
+            <span class="label-cap" data-i18n="lblBp">标准沸点</span>
+            <strong id="detailBp">-29.5 °C</strong>
+          </div>
+          <div class="spec-cell">
+            <span class="label-cap" data-i18n="lblCt">临界温度</span>
+            <strong id="detailCt">94.7 °C</strong>
+          </div>
+          <div class="spec-cell">
+            <span class="label-cap" data-i18n="lblCp">临界压力</span>
+            <strong id="detailCp">3.38 MPa</strong>
+          </div>
+          <div class="spec-cell">
+            <span class="label-cap" data-i18n="lblSafety">ASHRAE 安全</span>
+            <strong id="detailSafety">A2L</strong>
+          </div>
+        </div>
+
+        <!-- Applications -->
+        <div class="section-block">
+          <span class="label-cap" data-i18n="lblApps">典型应用场景</span>
+          <div class="chip-wrap" id="detailApps"></div>
+        </div>
+
+        <!-- Discovery Insight -->
+        <div class="insight-box">
+          <div class="insight-title">
+            <span>✦</span>
+            <span data-i18n="lblInsight">探索发现 · 氟科小记</span>
+          </div>
+          <p id="detailInsight"></p>
+        </div>
+
+        <!-- Engineering Precautions (Vacuum / Charging / Oil / Safety) -->
+        <div class="precaution-box">
+          <div class="precaution-title">
+            <span>⚠</span>
+            <span data-i18n="lblPrecautions">施工与安全注意事项</span>
+          </div>
+          <div class="precaution-list">
+            <div class="prec-row">
+              <span class="prec-tag" data-i18n="lblVac">抽真空</span>
+              <span class="prec-val" id="detailVacuum"></span>
+            </div>
+            <div class="prec-row">
+              <span class="prec-tag" data-i18n="lblChg">充注方式</span>
+              <span class="prec-val" id="detailCharging"></span>
+            </div>
+            <div class="prec-row">
+              <span class="prec-tag" data-i18n="lblOil">冷冻机油</span>
+              <span class="prec-val" id="detailOil"></span>
+            </div>
+            <div class="prec-row">
+              <span class="prec-tag prec-warn" data-i18n="lblTips">安全禁忌</span>
+              <span class="prec-val" id="detailTips"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inquiry CTA Banner inside Detail Sheet -->
+        <button id="btnDetailInquiry" class="detail-inquiry-bar" type="button">
+          <div class="di-left">
+            <span class="di-title" data-i18n="detailInqTitle">💬 有采购 / 询价需求？联系公司方经理</span>
+            <span class="di-sub">18767061234 · 点击查看微信好友二维码</span>
+          </div>
+          <span class="di-arrow" data-i18n="detailInqBtn">去询价 →</span>
+        </button>
+
+        <!-- Alternatives / Related Models -->
+        <div class="section-block" id="detailAltsWrap">
+          <span class="label-cap" data-i18n="lblAlts">替代演进 / 关联探索（点击飞跃定位）</span>
+          <div class="chip-wrap" id="detailAlts"></div>
+        </div>
+      </div>
+
+      <div class="sheet-footer">
+        <button id="btnAddCompare" class="btn-outline" data-i18n="btnAddCompare">+ 加入参数对比</button>
+        <button id="btnNextRandom" class="btn-primary" data-i18n="btnNextRandom">探索下一个 ✦</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Search Modal -->
+  <section id="searchModal" class="center-modal hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="searchModal"></div>
+    <div class="modal-panel search-panel">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="searchInput" type="text" autocomplete="off" placeholder="搜索型号(R454B)、分子式、热泵/液冷/半导体..." />
+        <button class="close-btn" data-close="searchModal">✕</button>
+      </div>
+      <div class="search-meta" id="searchCount">共 267 个型号</div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </section>
+
+  <!-- Comparator Modal (Side-by-side 2-refrigerant PK) -->
+  <section id="compareModal" class="center-modal hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="compareModal"></div>
+    <div class="modal-panel compare-panel">
+      <div class="modal-header">
+        <div>
+          <h3 data-i18n="cmpTitle">双型号物性 PK 对比</h3>
+          <p class="modal-sub" data-i18n="cmpSub">可自由选择任意两个型号进行物性、GWP 降幅及施工规范对比</p>
+        </div>
+        <button class="close-btn" data-close="compareModal">✕</button>
+      </div>
+      <!-- Custom 2-Model Selector Bar -->
+      <div class="compare-picker-bar">
+        <div class="cmp-picker-col">
+          <label class="cmp-picker-label" for="cmpSelectA" data-i18n="cmpSlotA">型号 A（自由选择）</label>
+          <input id="cmpFilterA" class="cmp-filter-input" type="text" autocomplete="off" placeholder="输入筛选如 R507A..." />
+          <select id="cmpSelectA" class="cmp-select"></select>
+        </div>
+        <button id="btnSwapCompare" class="cmp-swap-btn" title="互换 A / B">⇄</button>
+        <div class="cmp-picker-col">
+          <label class="cmp-picker-label" for="cmpSelectB" data-i18n="cmpSlotB">型号 B（自由选择）</label>
+          <input id="cmpFilterB" class="cmp-filter-input" type="text" autocomplete="off" placeholder="输入筛选如 R448A..." />
+          <select id="cmpSelectB" class="cmp-select"></select>
+        </div>
+      </div>
+      <div class="compare-presets">
+        <button class="preset-chip" data-pair="R410A,R454B">R410A vs R454B</button>
+        <button class="preset-chip" data-pair="R134a,R1234yf">R134a vs R1234yf</button>
+        <button class="preset-chip" data-pair="R404A,R448A">R404A vs R448A</button>
+        <button class="preset-chip" data-pair="R245fa,R1233zd(E)">R245fa vs R1233zd(E)</button>
+      </div>
+      <div id="compareContent" class="compare-content"></div>
+    </div>
+  </section>
+
+  <!-- Apex Star / Brand Greeting & HD Poster Modal -->
+  <section id="starModal" class="center-modal hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="starModal"></div>
+    <div class="modal-panel star-panel">
+      <button class="close-btn star-close" data-close="starModal">✕</button>
+      <div class="star-hero-crest">
+        <div class="star-orbit-ring"></div>
+        <span class="star-big-icon">★</span>
+      </div>
+      <div class="star-brand-tag">浙江埃美泽新材料有限公司</div>
+      <h2 class="star-heading" id="starHeading">氟启清凉 · 智绘未来</h2>
+      <p class="star-message" id="starMessage">
+        以 267 颗制冷分子星辰，致敬每一位守护世界清凉与低碳未来的同行者。<br/>
+        立足中国氟硅之都·浙江衢州，埃美泽新材料与您共赴绿色新纪元。
+      </p>
+
+      <!-- Theme Switcher for Greeting Card & Poster -->
+      <div class="greeting-themes">
+        <button class="theme-pill active" data-gtheme="cosmos" data-i18n="gtCosmos">科技名片</button>
+        <button class="theme-pill" data-gtheme="newyear" data-i18n="gtNewYear">新年献礼</button>
+        <button class="theme-pill" data-gtheme="christmas" data-i18n="gtChristmas">圣诞暖冬</button>
+      </div>
+
+      <!-- Lucky Refrigerant & Progress Card -->
+      <div class="lucky-card">
+        <div class="lucky-left">
+          <span class="label-cap" data-i18n="lblLucky">今日专属星辰型号</span>
+          <strong id="luckyCode">R1234yf</strong>
+          <span class="lucky-desc" id="luckyDesc">第四代环保领军 · GWP &lt; 1</span>
+        </div>
+        <div class="lucky-right">
+          <span class="label-cap" data-i18n="lblExplored">已点亮星辰</span>
+          <strong id="starProgress">0 / 267</strong>
+        </div>
+      </div>
+
+      <div class="star-actions">
+        <button id="btnDownloadPoster" class="btn-primary full-width">
+          <span data-i18n="btnPoster">✨ 生成并保存专属高清海报 (PNG)</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inquiry & Contact WeChat QR Modal -->
+  <section id="contactModal" class="center-modal hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="contactModal"></div>
+    <div class="modal-panel contact-panel">
+      <button class="close-btn star-close" data-close="contactModal">✕</button>
+      <div class="contact-badge" data-i18n="cntBadge">浙江埃美泽新材料有限公司 · 业务询价</div>
+      <h3 class="contact-title" data-i18n="cntTitle">有需要询价，欢迎随时联系</h3>
+      <p class="contact-sub">埃美泽 · 巨化制冷剂代理 · 浙江衢州</p>
+      <div id="contactModelTag" class="contact-model-tag hidden"></div>
+
+      <div class="contact-phone-card">
+        <div class="cp-info">
+          <span class="label-cap" data-i18n="cntPhoneLbl">公司询价专线 · 联系人</span>
+          <div class="cp-number">18767061234 <span class="cp-name">方经理</span></div>
+        </div>
+        <div class="cp-actions">
+          <a href="tel:18767061234" class="cp-btn cp-call" data-i18n="cntCall">📞 拨打</a>
+          <button id="btnCopyPhone" class="cp-btn cp-copy" type="button" data-i18n="cntCopy">复制号码</button>
+        </div>
+      </div>
+
+      <div class="contact-qr-wrap">
+        <div class="qr-frame">
+          <img src="./assets/wechat-qr.jpg" alt="方经理微信好友二维码" class="qr-img" />
+        </div>
+        <div class="qr-caption" data-i18n="cntQrTip">扫描或长按识别二维码，添加方经理微信好友直接询价</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js?v=20261225b"></script>
+</body>
+</html>
