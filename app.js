@@ -1,7 +1,7 @@
-import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225i";
-import { CosmosEngine } from "./engine3d.js?v=20261225i";
-import { soundEngine } from "./audio.js?v=20261225i";
-import { generateBrandPoster } from "./poster.js?v=20261225i";
+import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225j";
+import { CosmosEngine } from "./engine3d.js?v=20261225j";
+import { soundEngine } from "./audio.js?v=20261225j";
+import { generateBrandPoster } from "./poster.js?v=20261225j";
 
 // --- Bilingual Dictionary ---
 const I18N = {
@@ -24,8 +24,6 @@ const I18N = {
     brightLow: "低 · 护眼",
     brightMed: "中 · 默认",
     brightHigh: "高 · 炫彩",
-    musicOn: "星际乐",
-    musicOff: "音乐",
     legHfo: "第四代 HFO / 低碳",
     legNat: "自然 / 无机工质",
     legHfc: "HFC / 主流混配",
@@ -92,8 +90,6 @@ const I18N = {
     brightLow: "Low",
     brightMed: "Medium",
     brightHigh: "High",
-    musicOn: "Space",
-    musicOff: "Music",
     legHfo: "4th-Gen HFO / Eco",
     legNat: "Natural / Inorganic",
     legHfc: "HFC / Blends",
@@ -274,7 +270,6 @@ function applyI18n() {
   if (typeof brightnessText !== "undefined" && brightnessText) {
     brightnessText.textContent = getBrightnessBadge(currentBrightness);
   }
-  if (typeof syncMusicUI === "function") syncMusicUI();
   if (state.currentItem && !document.getElementById("detailModal").classList.contains("hidden")) {
     renderDetailContent(state.currentItem);
   }
@@ -667,62 +662,12 @@ document.getElementById("btnProgress").addEventListener("click", () => {
   );
 });
 
-const btnSound = document.getElementById("btnSound");
-const musicText = document.getElementById("musicText");
-
-function syncMusicUI() {
-  const playing = soundEngine.bgmPlaying;
-  if (btnSound) btnSound.classList.toggle("playing", playing);
-  if (musicText) {
-    const dict = I18N[state.lang];
-    musicText.textContent = playing ? dict.musicOn : dict.musicOff;
-  }
-}
-soundEngine.onStateChange = () => syncMusicUI();
-
-btnSound.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const playing = soundEngine.toggleBgm();
-  syncMusicUI();
-  showToast(
-    playing
-      ? state.lang === "en"
-        ? "🎵 Star-Voyage Space Symphony On"
-        : "🎵 已开启《星际远航》星际风格交响配乐"
-      : state.lang === "en"
-        ? "Music Paused"
-        : "已暂停背景音乐"
-  );
+document.getElementById("btnSound").addEventListener("click", () => {
+  const on = soundEngine.toggle();
+  document.getElementById("iconSoundOn").classList.toggle("hidden", !on);
+  document.getElementById("iconSoundOff").classList.toggle("hidden", on);
+  showToast(on ? (state.lang === "en" ? "Sound On" : "已开启冰晶音效") : state.lang === "en" ? "Muted" : "已静音");
 });
-
-// Auto-start Star-Voyage Space Symphony seamlessly on the user's first tap/drag/key (browser autoplay compliant!)
-let autoMusicTriggered = false;
-function tryAutoStartMusic(e) {
-  if (autoMusicTriggered) return;
-  if (btnSound && e.target && btnSound.contains(e.target)) {
-    autoMusicTriggered = true;
-    return;
-  }
-  autoMusicTriggered = true;
-  if (soundEngine.unlockAndAutoStart()) {
-    syncMusicUI();
-    showToast(
-      state.lang === "en"
-        ? "🎵 Star-Voyage Space Symphony Playing"
-        : "🎵 《星际远航》星际风格配乐已自动开启（点右上角可暂停）"
-    );
-  }
-  window.removeEventListener("pointerdown", tryAutoStartMusic, true);
-  window.removeEventListener("keydown", tryAutoStartMusic, true);
-}
-window.addEventListener("pointerdown", tryAutoStartMusic, true);
-window.addEventListener("touchend", tryAutoStartMusic, true);
-window.addEventListener("keydown", tryAutoStartMusic, true);
-window.addEventListener("touchend", () => {
-  if (soundEngine.bgmPlaying && soundEngine.ctx && soundEngine.ctx.state === "suspended") {
-    soundEngine.ctx.resume().catch(() => {});
-  }
-}, { passive: true });
 
 document.getElementById("btnLang").addEventListener("click", () => {
   state.lang = state.lang === "zh" ? "en" : "zh";
