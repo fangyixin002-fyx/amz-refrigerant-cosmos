@@ -10,18 +10,34 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 export function getItemColor(item) {
   if (item.category === "HFO" || (item.gwp < 50 && item.category !== "HC" && item.category !== "无机/自然工质")) {
-    return "#52c7b8"; // Soft Aurora Teal (4th-gen HFO / Ultra-low GWP)
+    return "#5eead4"; // Apple Mint-Aqua (4th-gen HFO / Ultra-low GWP)
   }
   if (item.category === "HC" || item.category === "无机/自然工质") {
-    return "#5caad4"; // Calm Ice Sky Blue (Natural / Inorganic)
+    return "#64d2ff"; // Apple iOS Sky Blue (Natural / Inorganic)
   }
   if (item.category === "CFC" || item.category === "HCFC") {
-    return "#c96f82"; // Muted Coral Rose (Legacy HCFC / CFC)
+    return "#f28b9c"; // Apple Soft Coral (Legacy HCFC / CFC)
   }
   if (item.gwp >= 3000 || item.category === "PFC") {
-    return "#cca45a"; // Soft Warm Amber (High-GWP / Cryogenic / Specialty)
+    return "#f5c26b"; // Apple Natural Titanium Gold (High-GWP / Cryo)
   }
-  return "#9082c9"; // Calm Nebula Violet (Mainstream HFC / Zeotropic Blends)
+  return "#a5b4fc"; // Apple Periwinkle Indigo (Mainstream HFC / Blends)
+}
+
+function createMidnightGradientTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(256, 230, 12, 256, 256, 360);
+  g.addColorStop(0, "#101b33");
+  g.addColorStop(0.45, "#070c18");
+  g.addColorStop(1, "#020308");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createSoftGlowTexture() {
@@ -49,28 +65,28 @@ function createAtomBadgeTexture(symbol, atomicNum, accentHex) {
   const ctx = c.getContext("2d");
   ctx.clearRect(0, 0, s, s);
 
-  // Subtle holographic circular badge
+  // Apple-style minimal circular element pill
   ctx.beginPath();
-  ctx.arc(64, 64, 48, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(4, 15, 36, 0.72)";
+  ctx.arc(64, 64, 46, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(18, 22, 32, 0.78)";
   ctx.fill();
-  ctx.strokeStyle = accentHex;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.lineWidth = 2.2;
   ctx.stroke();
 
-  // Atomic number (top-left inside ring)
+  // Atomic number (subtle precision SF Pro)
   ctx.fillStyle = accentHex;
-  ctx.font = '700 18px "SF Mono", Menlo, monospace';
+  ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(atomicNum, 64, 34);
 
-  // Chemical element symbol (soft, glare-free luminance)
-  ctx.fillStyle = "#c5d8ea";
-  ctx.shadowColor = "rgba(2, 6, 18, 0.85)";
-  ctx.shadowBlur = 4;
-  ctx.font = '800 44px "SF Mono", "JetBrains Mono", Menlo, monospace';
-  ctx.fillText(symbol, 64, 73);
+  // Chemical element symbol (clean Apple off-white)
+  ctx.fillStyle = "#f5f5f7";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+  ctx.shadowBlur = 3;
+  ctx.font = '600 42px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+  ctx.fillText(symbol, 64, 72);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -93,27 +109,26 @@ function createChemTechDialTexture(compact = false) {
   ctx.translate(cx, cy);
   if (compact) ctx.scale(0.5, 0.5);
 
-  // Outer precision spectrometer ticks (72 ticks)
+  // Apple Watch Astronomy hairline precision ticks (72 fine marks)
   for (let i = 0; i < 72; i++) {
     const ang = (i / 72) * Math.PI * 2;
     const maj = i % 6 === 0;
-    const r1 = maj ? 446 : 462;
+    const r1 = maj ? 454 : 468;
     const r2 = 486;
-    ctx.strokeStyle = maj ? "rgba(34, 245, 214, 0.9)" : "rgba(56, 189, 248, 0.42)";
-    ctx.lineWidth = maj ? 4 : 2;
+    ctx.strokeStyle = maj ? "rgba(235, 242, 255, 0.68)" : "rgba(200, 216, 238, 0.24)";
+    ctx.lineWidth = maj ? 2.6 : 1.3;
     ctx.beginPath();
     ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
     ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
     ctx.stroke();
   }
 
-  // Segmented holographic chemistry spectrometer arcs
+  // Ultra-clean minimal orbital arcs
   const arcs = [
-    { r: 416, s: 0.15, e: 1.4, col: "rgba(34, 245, 214, 0.78)", w: 5 },
-    { r: 416, s: 2.0, e: 3.45, col: "rgba(56, 189, 248, 0.65)", w: 4 },
-    { r: 416, s: 4.15, e: 5.7, col: "rgba(129, 140, 248, 0.72)", w: 5 },
-    { r: 368, s: 0.6, e: 2.6, col: "rgba(251, 191, 36, 0.48)", w: 3 },
-    { r: 368, s: 3.5, e: 5.5, col: "rgba(34, 245, 214, 0.56)", w: 3 },
+    { r: 422, s: 0.15, e: 1.5, col: "rgba(100, 210, 255, 0.52)", w: 2.6 },
+    { r: 422, s: 2.05, e: 3.5, col: "rgba(255, 255, 255, 0.28)", w: 2.0 },
+    { r: 422, s: 4.15, e: 5.7, col: "rgba(165, 180, 252, 0.42)", w: 2.4 },
+    { r: 374, s: 0.4, e: 5.8, col: "rgba(255, 255, 255, 0.12)", w: 1.5 },
   ];
   arcs.forEach((a) => {
     ctx.strokeStyle = a.col;
@@ -123,10 +138,10 @@ function createChemTechDialTexture(compact = false) {
     ctx.stroke();
   });
 
-  // Organic-Chemistry Benzene / Fluorocarbon Hexagon with double-bond resonance bars!
+  // Minimalist Fluorocarbon Hexagon ring (precision hairline)
   const hexR = 304;
-  ctx.strokeStyle = "rgba(34, 245, 214, 0.65)";
-  ctx.lineWidth = 3.6;
+  ctx.strokeStyle = "rgba(226, 238, 255, 0.36)";
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
@@ -138,33 +153,33 @@ function createChemTechDialTexture(compact = false) {
   ctx.closePath();
   ctx.stroke();
 
-  // Alternating inner double-bond segments (iconic chemistry ring!)
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
-  ctx.lineWidth = 3;
+  // Alternating inner double-bond segments
+  ctx.strokeStyle = "rgba(100, 210, 255, 0.44)";
+  ctx.lineWidth = 2.0;
   for (let i = 0; i < 6; i += 2) {
     const a1 = (i * Math.PI) / 3;
     const a2 = ((i + 1) * Math.PI) / 3;
-    const rIn = hexR * 0.86;
+    const rIn = hexR * 0.87;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
     ctx.lineTo(Math.cos(a2) * rIn, Math.sin(a2) * rIn);
     ctx.stroke();
   }
 
-  // Telemetry chemistry markings placed cleanly around the ring
+  // Clean Apple SF Pro telemetry markings
   const labels = [
     { txt: "9 · F · 18.998", ang: -Math.PI / 2 },
     { txt: "C-F₄ · 109.5°", ang: Math.PI / 6 },
-    { txt: "AMZ FLUORO-CORE", ang: (5 * Math.PI) / 6 },
+    { txt: "AMZ · FLUORO LAB", ang: (5 * Math.PI) / 6 },
   ];
-  ctx.font = '700 26px "SF Mono", Menlo, monospace';
-  ctx.fillStyle = "rgba(186, 230, 253, 0.88)";
+  ctx.font = '500 22px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+  ctx.fillStyle = "rgba(226, 236, 250, 0.66)";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   labels.forEach((lb) => {
     ctx.save();
     ctx.rotate(lb.ang + Math.PI / 2);
-    ctx.fillText(lb.txt, 0, -392);
+    ctx.fillText(lb.txt, 0, -396);
     ctx.restore();
   });
 
@@ -175,8 +190,9 @@ function createChemTechDialTexture(compact = false) {
 }
 
 function createLabelTexture(code, colorHex, featured, compact = false) {
-  const w = compact ? (featured ? 192 : 144) : (featured ? 320 : 256);
-  const h = compact ? (featured ? 58 : 44) : (featured ? 96 : 76);
+  // Crisp Retina SF Pro typography on both desktop and mobile (zero blurry pixelation!)
+  const w = compact ? (featured ? 256 : 192) : (featured ? 320 : 256);
+  const h = compact ? (featured ? 72 : 54) : (featured ? 90 : 72);
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -184,34 +200,26 @@ function createLabelTexture(code, colorHex, featured, compact = false) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Pure floating low-glare holographic typography — crisp, eye-friendly, zero boxes!
-  const scaleK = compact ? 0.6 : 1.0;
+  const scaleK = compact ? 0.78 : 1.0;
   const fontSize = Math.round(
     (featured
-      ? code.length > 8 ? 35 : code.length > 6 ? 40 : 45
-      : code.length > 8 ? 25 : 29) * scaleK
+      ? code.length > 8 ? 34 : code.length > 6 ? 39 : 44
+      : code.length > 8 ? 24 : 28) * scaleK
   );
-  ctx.font = `${featured ? 700 : 600} ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, monospace`;
+  ctx.font = `${featured ? 600 : 500} ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // Subtle dark shadow for razor-sharp readability without bright neon bloom glare
-  ctx.shadowColor = "rgba(2, 6, 18, 0.92)";
+  // Clean subtle shadow for Apple-grade crispness on deep midnight space
+  ctx.shadowColor = "rgba(2, 5, 14, 0.88)";
   ctx.shadowBlur = (featured ? 6 : 4) * scaleK;
-  ctx.lineWidth = (featured ? 2.5 : 2) * scaleK;
-  ctx.strokeStyle = "rgba(3, 8, 22, 0.72)";
+  ctx.lineWidth = (featured ? 2.2 : 1.6) * scaleK;
+  ctx.strokeStyle = "rgba(3, 6, 16, 0.65)";
   ctx.strokeText(code, w / 2, h / 2 + 1);
 
-  ctx.fillStyle = featured ? "#b9cde0" : colorHex;
-  ctx.globalAlpha = featured ? 0.92 : 0.82;
+  ctx.fillStyle = featured ? "#eef2f7" : colorHex;
+  ctx.globalAlpha = featured ? 0.94 : 0.84;
   ctx.fillText(code, w / 2, h / 2 + 1);
-
-  if (featured) {
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 0.28;
-    ctx.fillStyle = colorHex;
-    ctx.fillText(code, w / 2, h / 2 + 1);
-  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -272,10 +280,10 @@ export class CosmosEngine {
     // Direct single-pass WebGL on mobile (eliminates 12-pass UnrealBloomPass GPU stalls for 60fps!)
     this.useComposer = !this.isMobile;
 
-    // 1. Scene, PerspectiveCamera, WebGLRenderer (+ Adaptive Post-Processing)
+    // 1. Scene, PerspectiveCamera, WebGLRenderer (+ Apple Studio Environment & Adaptive Post-Processing)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x030816);
-    this.scene.fog = new THREE.FogExp2(0x030816, this.isMobile ? 0.0155 : 0.0145);
+    this.scene.background = createMidnightGradientTexture();
+    this.scene.fog = new THREE.FogExp2(0x050914, this.isMobile ? 0.014 : 0.013);
 
     this.baseCamZ = this.width < 768 ? 35.0 : 30.5;
     this.camera = new THREE.PerspectiveCamera(this.width < 768 ? 48 : 46, this.width / this.height, 0.1, 180);
@@ -290,18 +298,22 @@ export class CosmosEngine {
       alpha: false,
     });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.25 : 2));
+    // Crisp Retina pixel ratio on phones (1.65) without costly multi-pass bloom!
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.65 : 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.96;
+
+    // Generate Apple Keynote Dark Studio Softbox HDR Environment for real Titanium & Optical Glass reflections!
+    this._buildAppleStudioEnv();
 
     if (this.useComposer) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.floor(this.width * 0.5)), Math.max(1, Math.floor(this.height * 0.5))),
-        0.24,
-        0.34,
-        0.58
+        0.18,
+        0.30,
+        0.64
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -510,6 +522,39 @@ export class CosmosEngine {
     this.scene.add(this.starfield);
   }
 
+  _buildAppleStudioEnv() {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x060a14);
+
+      const addPanel = (col, x, y, z, sx, sy, rx, ry) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(sx, sy),
+          new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
+        );
+        m.position.set(x, y, z);
+        m.rotation.set(rx, ry, 0);
+        envScene.add(m);
+      };
+
+      // Top cool-white softbox (creates Apple Titanium signature specular curve!)
+      addPanel(0xf0f7ff, 0, 12, 4, 18, 8, Math.PI / 2.2, 0);
+      // Left sapphire accent softbox
+      addPanel(0x64d2ff, -14, 3, 6, 10, 12, 0, Math.PI / 2.6);
+      // Right warm champagne-silver studio fill
+      addPanel(0xeef2f7, 14, 4, 4, 9, 10, 0, -Math.PI / 2.5);
+      // Bottom subtle indigo bounce
+      addPanel(0x1e3a5f, 0, -12, 2, 16, 10, -Math.PI / 2, 0);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = rt.texture;
+      pmrem.dispose();
+    } catch (_) {
+      // Fallback gracefully if PMREM unsupported on an older WebView
+    }
+  }
+
   _buildCryoSnow() {
     const count = this.isMobile ? 260 : 1600;
     const pos = new Float32Array(count * 3);
@@ -550,40 +595,41 @@ export class CosmosEngine {
     this.moleculeGroup = new THREE.Group();
     this.crystalSubgroup.add(this.moleculeGroup);
 
-    // 1a. Central Carbon Atom (C) — Obsidian-Graphite Metallic Sphere + Tech Rim
+    // 1a. Central Carbon Atom (C) — Apple Space Black Brushed Titanium Sphere + Precision Silver Rim
     this.carbonMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1d36,
-      emissive: 0x0a3956,
-      emissiveIntensity: 0.42,
-      metalness: 0.92,
-      roughness: 0.18,
+      color: 0x161c28,
+      emissive: 0x0a2540,
+      emissiveIntensity: 0.28,
+      metalness: 0.96,
+      roughness: 0.14,
+      envMapIntensity: 1.85,
     });
     const carbonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.68, this.isMobile ? 16 : 32, this.isMobile ? 16 : 32),
+      new THREE.SphereGeometry(0.68, this.isMobile ? 22 : 36, this.isMobile ? 22 : 36),
       this.carbonMat
     );
     this.moleculeGroup.add(carbonMesh);
 
     const carbonWire = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.76, 1),
+      new THREE.TorusGeometry(0.92, 0.012, 10, 64),
       new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        wireframe: true,
+        color: 0xdbeafe,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.42,
       })
     );
+    carbonWire.rotation.x = Math.PI * 0.38;
     this.carbonWire = carbonWire;
     this.moleculeGroup.add(carbonWire);
 
     const cSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: badgeC, transparent: true, opacity: 0.76, depthWrite: false })
+      new THREE.SpriteMaterial({ map: badgeC, transparent: true, opacity: 0.82, depthWrite: false })
     );
-    cSprite.scale.set(0.84, 0.84, 1);
-    cSprite.position.set(0, 0, 0.84);
+    cSprite.scale.set(0.80, 0.80, 1);
+    cSprite.position.set(0, 0, 0.86);
     this.moleculeGroup.add(cSprite);
 
-    // 1b. Four Tetrahedral Fluorine Atoms (F) at Exact 109.5° Chemistry Geometry + Glowing C-F Covalent Bonds
+    // 1b. Four Tetrahedral Fluorine Atoms (F) — Apple Optical Aqua-Sapphire Crystal Spheres + Titanium Covalent Bonds
     const tetDirs = [
       new THREE.Vector3(1, 1, 1).normalize(),
       new THREE.Vector3(1, -1, -1).normalize(),
@@ -591,29 +637,36 @@ export class CosmosEngine {
       new THREE.Vector3(-1, -1, 1).normalize(),
     ];
     const bondLen = 2.18;
-    const fCoreMat = new THREE.MeshStandardMaterial({
-      color: 0x0f766e,
-      emissive: 0x14b8a6,
-      emissiveIntensity: 0.38,
-      metalness: 0.72,
-      roughness: 0.24,
+    const fCoreMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1c7fa6,
+      emissive: 0x0ea5c6,
+      emissiveIntensity: 0.34,
+      metalness: 0.24,
+      roughness: 0.09,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.85,
     });
     this.fCoreMat = fCoreMat;
-    const fCloudMat = new THREE.MeshBasicMaterial({
-      color: 0x2dd4bf,
-      wireframe: true,
+    const fCloudMat = new THREE.MeshPhysicalMaterial({
+      color: 0x99e9f2,
       transparent: true,
-      opacity: 0.20,
+      opacity: 0.13,
+      roughness: 0.06,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      depthWrite: false,
     });
     const bondMat = new THREE.MeshStandardMaterial({
-      color: 0x5ea3cc,
-      emissive: 0x0c749e,
-      emissiveIntensity: 0.35,
-      metalness: 0.85,
-      roughness: 0.25,
+      color: 0xcbd5e1,
+      emissive: 0x1e3a5f,
+      emissiveIntensity: 0.22,
+      metalness: 0.94,
+      roughness: 0.16,
+      envMapIntensity: 1.65,
     });
     this.bondMat = bondMat;
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
 
     this.bondPulses = [];
     this.fClouds = [];
@@ -621,39 +674,42 @@ export class CosmosEngine {
     tetDirs.forEach((dir, idx) => {
       const fPos = dir.clone().multiplyScalar(bondLen);
 
-      // Solid metallic-cyan Fluorine nucleus sphere
+      // Glossy optical sapphire-aqua Fluorine crystal sphere
       const fAtom = new THREE.Mesh(
-        new THREE.SphereGeometry(0.4, this.isMobile ? 12 : 24, this.isMobile ? 12 : 24),
+        new THREE.SphereGeometry(0.41, this.isMobile ? 18 : 28, this.isMobile ? 18 : 28),
         fCoreMat
       );
       fAtom.position.copy(fPos);
       this.moleculeGroup.add(fAtom);
 
-      // Translucent electron-shell wireframe around each Fluorine atom
-      const fCloud = new THREE.Mesh(new THREE.IcosahedronGeometry(0.54, 1), fCloudMat);
+      // Subtle Apple optical glass outer shell (clean smooth sphere instead of jagged wireframe!)
+      const fCloud = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, this.isMobile ? 14 : 20, this.isMobile ? 14 : 20),
+        fCloudMat
+      );
       fCloud.position.copy(fPos);
       this.moleculeGroup.add(fCloud);
       this.fClouds.push(fCloud);
 
-      // Floating "9 F" chemical element badge beside each Fluorine atom
+      // Floating minimal "9 F" element marker
       const fBadge = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: badgeF, transparent: true, opacity: 0.74, depthWrite: false })
+        new THREE.SpriteMaterial({ map: badgeF, transparent: true, opacity: 0.78, depthWrite: false })
       );
-      fBadge.scale.set(0.76, 0.76, 1);
-      fBadge.position.copy(dir.clone().multiplyScalar(bondLen + 0.62));
+      fBadge.scale.set(0.72, 0.72, 1);
+      fBadge.position.copy(dir.clone().multiplyScalar(bondLen + 0.64));
       this.moleculeGroup.add(fBadge);
 
-      // Dual parallel covalent bond rods (precision molecular schematic aesthetic!)
+      // Precision dual parallel titanium covalent bond rods
       const perp = new THREE.Vector3(1, 0, 0).cross(dir);
       if (perp.lengthSq() < 0.01) perp.set(0, 1, 0).cross(dir);
-      perp.normalize().multiplyScalar(0.065);
+      perp.normalize().multiplyScalar(0.058);
 
-      const b1 = createBondCylinder(perp.clone(), fPos.clone().add(perp), 0.042, bondMat);
-      const b2 = createBondCylinder(perp.clone().negate(), fPos.clone().sub(perp), 0.042, bondMat);
+      const b1 = createBondCylinder(perp.clone(), fPos.clone().add(perp), 0.036, bondMat);
+      const b2 = createBondCylinder(perp.clone().negate(), fPos.clone().sub(perp), 0.036, bondMat);
       this.moleculeGroup.add(b1, b2);
 
-      // Glowing shared-electron-pair pulse traveling along the C-F covalent bond!
-      const pBead = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), pulseMat);
+      // Luminous shared-electron pearl gliding along the C-F covalent bond
+      const pBead = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 12), pulseMat);
       this.moleculeGroup.add(pBead);
       this.bondPulses.push({ mesh: pBead, dir, phase: idx * 1.57 });
     });
@@ -1026,13 +1082,15 @@ export class CosmosEngine {
     const sphereIdxMap = new Map(interleaved.map((it, idx) => [it.id, idx]));
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-    const orbGeo = new THREE.IcosahedronGeometry(0.155, 1);
+    // Sleek glossy Apple Astronomy star-bead spheres (smooth, studio-lit, never bulky!)
+    const orbGeo = new THREE.SphereGeometry(0.112, 14, 10);
     const orbMat = new THREE.MeshStandardMaterial({
-      color: 0xaec2d8,
-      emissive: 0x0c5b82,
-      emissiveIntensity: 0.18,
-      roughness: 0.38,
-      metalness: 0.55,
+      color: 0xd8e4f2,
+      emissive: 0x0c4a6e,
+      emissiveIntensity: 0.22,
+      roughness: 0.16,
+      metalness: 0.72,
+      envMapIntensity: 1.55,
     });
     this.orbMat = orbMat;
     this.orbInstanced = new THREE.InstancedMesh(orbGeo, orbMat, n);
@@ -1675,7 +1733,12 @@ export class CosmosEngine {
 
       nd.sprite.visible = !hideOnMobile;
       if (!hideOnMobile) {
-        nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
+        nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.40, nd.pos.z);
+
+        // Selected or hovered model code always renders cleanly in front — never obscured by any orb!
+        const priorityFront = isSel || isHov || nd.selectHold > 0;
+        nd.sprite.material.depthTest = !priorityFront;
+        nd.sprite.renderOrder = priorityFront ? 12 : 2;
 
         // Enlarge cleanly when hovered or selected; slowly ease back to 1.0x when mouse moves away!
         const targetBoost = isHov
@@ -1699,7 +1762,7 @@ export class CosmosEngine {
           : 0.06;
         const targetOp =
           isHov || nd.selectHold > 0 || nd.pulse > 0.15
-            ? Math.min(0.98, 0.92 * Math.max(0.92, this.labelOpacityScale))
+            ? Math.min(0.98, 0.94 * Math.max(0.92, this.labelOpacityScale))
             : Math.min(0.95, baseOp);
         const opRate = targetOp > nd.sprite.material.opacity ? 0.18 : 0.06;
         nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * opRate;
@@ -1707,9 +1770,9 @@ export class CosmosEngine {
 
       this._dummyObj.position.copy(nd.pos);
       const orbScale =
-        (nd.item.featured ? 1.2 : 0.7) *
-        (nd.matched ? 1.0 : 0.3) *
-        (1 + nd.pulse * 1.1 + (isExp ? 0.25 : 0) + (isSel ? 0.55 : 0));
+        (nd.item.featured ? 1.05 : 0.68) *
+        (nd.matched ? 1.0 : 0.28) *
+        (1 + nd.pulse * 0.75 + (isExp ? 0.18 : 0) + (isSel ? 0.30 : 0));
       this._dummyObj.scale.setScalar(orbScale);
       if (!this.isMobile) {
         this._dummyObj.rotation.set(this.time + i * 0.1, this.time * 0.7 + i * 0.2, 0);

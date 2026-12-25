@@ -1963,3 +1963,431 @@ html, body {
   from { opacity: 0; transform: translateY(40px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ============================================================================
+   APPLE APP DESIGN SYSTEM (iOS 18 / visionOS Liquid Glass + Apple HIG Dark)
+   ============================================================================ */
+:root {
+  --bg-void: #05070e;
+  --bg-deep: #0b0e17;
+  --cyan: #64d2ff;
+  --ice: #64d2ff;
+  --indigo: #a5b4fc;
+  --gold: #f5c26b;
+  --rose: #f28b9c;
+  --emerald: #30d158;
+  --apple-blue: #0a84ff;
+  --text-main: #f5f5f7;
+  --text-muted: rgba(235, 235, 245, 0.58);
+  --glass-bg: rgba(28, 30, 38, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-strong: rgba(255, 255, 255, 0.24);
+  --glass-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html, body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.01em;
+}
+
+.ambient-overlay {
+  background: radial-gradient(circle at 50% 45%, transparent 52%, rgba(2, 4, 10, 0.45) 100%);
+}
+
+/* Apple Smoked Liquid Glass Capsules (Unified top & bottom chrome) */
+.brand-cluster {
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-bevel), 0 8px 28px rgba(0, 0, 0, 0.38);
+  padding: 6px 15px 6px 8px;
+}
+
+.brand-emblem {
+  filter: none;
+}
+
+.brand-title {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #f5f5f7;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.brand-sub {
+  color: rgba(235, 235, 245, 0.56);
+  letter-spacing: 0.02em;
+}
+
+.badge-live {
+  background: #30d158;
+  box-shadow: 0 0 6px rgba(48, 209, 88, 0.65);
+}
+
+.glass-pill,
+.glass-icon-btn {
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-bevel), 0 6px 22px rgba(0, 0, 0, 0.32);
+  color: #f5f5f7;
+  font-weight: 500;
+}
+
+.glass-pill:hover,
+.glass-icon-btn:hover {
+  background: rgba(44, 47, 58, 0.84);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: none;
+}
+
+/* Primary Apple System Blue CTA Pill (Inquiry) */
+.contact-cta-pill {
+  background: linear-gradient(180deg, #1b8fff 0%, #0a84ff 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 20px rgba(10, 132, 255, 0.34);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0 14px;
+}
+
+.contact-cta-pill:hover {
+  background: linear-gradient(180deg, #339cff 0%, #198eff 100%);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 24px rgba(10, 132, 255, 0.48);
+}
+
+.brightness-pill {
+  color: #f5f5f7;
+  border-color: var(--glass-border);
+}
+
+.brightness-pill.open {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.brightness-popover {
+  border-radius: 20px;
+  background: rgba(26, 28, 36, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-bevel), 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.bp-pct {
+  color: #64d2ff;
+}
+
+.bp-btn {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(235, 235, 245, 0.78);
+}
+
+.bp-btn.active {
+  background: #f5f5f7;
+  border-color: #f5f5f7;
+  color: #0b0d14;
+  font-weight: 600;
+}
+
+.bp-slider {
+  accent-color: #0a84ff;
+}
+
+/* iOS 18 Filter Pills: Pure White High-Contrast Active Pill */
+.filter-chip {
+  border-radius: 999px;
+  background: rgba(28, 30, 38, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: var(--glass-bevel);
+  color: rgba(235, 235, 245, 0.76);
+  font-weight: 500;
+}
+
+.filter-chip:hover {
+  background: rgba(44, 47, 58, 0.80);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.filter-chip.active {
+  background: #f5f5f7;
+  border-color: #f5f5f7;
+  color: #0b0d14;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* Minimal Apple Astronomy Legend & Hint */
+.color-legend {
+  border-radius: 18px;
+  background: rgba(24, 26, 34, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: var(--glass-bevel);
+}
+
+.dot-hfo { background: #5eead4; box-shadow: none; }
+.dot-nat { background: #64d2ff; box-shadow: none; }
+.dot-hfc { background: #a5b4fc; box-shadow: none; }
+.dot-high { background: #f5c26b; box-shadow: none; }
+.dot-leg { background: #f28b9c; box-shadow: none; }
+
+.stage-hint {
+  background: rgba(24, 26, 34, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(235, 235, 245, 0.66);
+}
+
+/* Apple VisionOS 360° Control Pad */
+.rot-pad {
+  border-radius: 22px;
+  background: rgba(26, 28, 36, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--glass-bevel), 0 16px 40px rgba(0, 0, 0, 0.52);
+}
+
+.rot-dir-badge {
+  color: #64d2ff;
+}
+
+.rot-btn {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(245, 245, 247, 0.85);
+}
+
+.rot-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.rot-btn.active {
+  background: #0a84ff;
+  border-color: #0a84ff;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.35);
+}
+
+.rot-center {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f5f5f7;
+}
+
+.spd-btn {
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(235, 235, 245, 0.72);
+}
+
+.spd-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+/* Native iOS 18 Segmented Control Mode Dock & Action Pills */
+.mode-dock {
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-bevel), 0 10px 30px rgba(0, 0, 0, 0.42);
+  padding: 4px;
+}
+
+.mode-btn {
+  border-radius: 999px;
+  color: rgba(235, 235, 245, 0.68);
+  font-weight: 500;
+}
+
+.mode-btn.active {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 10px rgba(0, 0, 0, 0.25);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.mode-icon {
+  color: #64d2ff;
+}
+
+.dock-secondary-btn,
+.ignite-star-btn {
+  border-radius: 999px;
+  box-shadow: var(--glass-bevel), 0 8px 24px rgba(0, 0, 0, 0.36);
+  font-weight: 600;
+}
+
+.dock-secondary-btn {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  color: #f5f5f7;
+}
+
+.ignite-star-btn {
+  background: linear-gradient(180deg, rgba(245, 194, 107, 0.24), rgba(217, 155, 50, 0.18));
+  border: 1px solid rgba(245, 194, 107, 0.42);
+  color: #fbe5b8;
+}
+
+/* Apple Dark Sheets & Grouped Inset Cards (Detail, Search, Compare, Contact) */
+.sheet-card,
+.modal-panel,
+.contact-panel {
+  background: rgba(22, 24, 31, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 28px 80px rgba(0, 0, 0, 0.72);
+  border-radius: 28px;
+}
+
+.sheet-handle {
+  width: 36px;
+  height: 4.5px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.icon-close {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: none;
+  color: rgba(245, 245, 247, 0.85);
+}
+
+.icon-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.formula-box,
+.eco-card,
+.spec-item,
+.contact-phone-card {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+}
+
+.detail-inquiry-bar {
+  background: rgba(10, 132, 255, 0.12);
+  border: 1px solid rgba(10, 132, 255, 0.34);
+  border-radius: 16px;
+}
+
+.di-title { color: #8cc8ff; }
+.di-arrow {
+  background: #0a84ff;
+  color: #ffffff;
+}
+
+.btn-primary {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1b8fff 0%, #0a84ff 100%);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 20px rgba(10, 132, 255, 0.35);
+}
+
+.btn-outline {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f5f5f7;
+}
+
+.contact-badge {
+  background: rgba(10, 132, 255, 0.16);
+  border: 1px solid rgba(10, 132, 255, 0.36);
+  color: #7ac0ff;
+}
+
+.contact-model-tag {
+  background: rgba(100, 210, 255, 0.14);
+  border: 1px solid rgba(100, 210, 255, 0.34);
+  color: #64d2ff;
+}
+
+.cp-name {
+  color: #64d2ff;
+}
+
+.cp-call {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1b8fff 0%, #0a84ff 100%);
+  color: #ffffff;
+}
+
+.cp-copy {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f5f5f7;
+}
+
+.qr-frame {
+  border-radius: 24px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.toast {
+  background: rgba(28, 30, 38, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--glass-bevel), 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: #f5f5f7;
+}
+
+.boot-splash {
+  background: radial-gradient(circle at 50% 42%, #101b33 0%, #05070e 68%);
+}
+
+.boot-ring {
+  border-color: rgba(255, 255, 255, 0.14);
+  border-top-color: #f5f5f7;
+}
+
+@media (max-width: 768px) {
+  /* Zero-cost Apple Liquid Glass sheen on mobile (no GPU blur stalls!) */
+  .brand-cluster,
+  .glass-pill,
+  .glass-icon-btn,
+  .filter-chip,
+  .mode-dock,
+  .dock-secondary-btn,
+  .rot-toggle-fab {
+    background: linear-gradient(180deg, rgba(36, 39, 50, 0.88), rgba(22, 24, 32, 0.90));
+    border-color: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.36);
+  }
+  .contact-cta-pill {
+    background: linear-gradient(180deg, #1b8fff 0%, #0a84ff 100%);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+  .filter-chip.active {
+    background: #f5f5f7;
+    border-color: #f5f5f7;
+    color: #0b0d14;
+  }
+  .rot-toggle-fab {
+    color: #f5f5f7;
+  }
+  .rot-toggle-fab.open {
+    background: #0a84ff;
+    border-color: #0a84ff;
+    color: #ffffff;
+  }
+  .rot-pad {
+    background: rgba(22, 24, 32, 0.95);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  .sheet-card {
+    border-radius: 28px 28px 0 0;
+  }
+}
