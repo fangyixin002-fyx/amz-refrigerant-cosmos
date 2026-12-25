@@ -310,11 +310,12 @@ export class CosmosEngine {
     this._downPos = { x: 0, y: 0 };
     this._pinchDist = 0;
 
-    // 3. Dynamic 3D Lighting (Balanced obsidian-lab contrast without harsh glare)
-    this.scene.add(new THREE.AmbientLight(0x3a6496, 0.78));
-    const keyLight = new THREE.DirectionalLight(0xcbe3f8, 0.92);
-    keyLight.position.set(10, 14, 18);
-    this.scene.add(keyLight);
+    // 3. Dynamic 3D Lighting (Controlled dynamically by brightness switcher; defaults to balanced Medium)
+    this.ambientLight = new THREE.AmbientLight(0x3a6496, 0.78);
+    this.scene.add(this.ambientLight);
+    this.keyLight = new THREE.DirectionalLight(0xcbe3f8, 0.92);
+    this.keyLight.position.set(10, 14, 18);
+    this.scene.add(this.keyLight);
 
     this.lightCyan = new THREE.PointLight(0x1db8a6, 20, 46, 1.5);
     this.lightCyan.position.set(8, 6, 10);
@@ -327,6 +328,9 @@ export class CosmosEngine {
     this.lightViolet = new THREE.PointLight(0x6d74d6, 15, 40, 1.55);
     this.lightViolet.position.set(0, -10, 7);
     this.scene.add(this.lightViolet);
+
+    this.brightness = 0.62; // Default: Medium brightness
+    this.labelOpacityScale = 1.05;
 
     this.glowTex = createSoftGlowTexture();
     this.rootGroup = new THREE.Group();
@@ -348,6 +352,7 @@ export class CosmosEngine {
     this.pointer = new THREE.Vector2(-99, -99);
     this._bindEvents();
     this._updateGuideVisibility();
+    this.setBrightness(this.brightness); // Apply default Medium brightness
 
     // Start 60fps Loop
     this._loop = this._loop.bind(this);
@@ -389,6 +394,53 @@ export class CosmosEngine {
     if (!this.autoRotateEnabled) this.toggleAutoRotate();
   }
 
+  setBrightness(norm) {
+    const val = THREE.MathUtils.clamp(Number(norm) || 0.62, 0.2, 1.0);
+    this.brightness = val;
+    const t = (val - 0.2) / 0.8; // 0 (20%) .. 1 (100%); default 0.62 => t=0.525 (Medium)
+
+    this.renderer.toneMappingExposure = 0.78 + t * 0.36;
+    this.bloomPass.strength = 0.12 + t * 0.30;
+    this.bloomPass.radius = 0.28 + t * 0.20;
+    this.bloomPass.threshold = 0.76 - t * 0.36;
+
+    const lightMult = 0.72 + t * 0.76;
+    const emissiveMult = 0.76 + t * 0.94;
+    this.labelOpacityScale = 0.84 + t * 0.42;
+
+    if (this.ambientLight) this.ambientLight.intensity = 0.78 * lightMult;
+    if (this.keyLight) this.keyLight.intensity = 0.92 * lightMult;
+    if (this.lightCyan) this.lightCyan.intensity = 20 * lightMult;
+    if (this.lightGold) this.lightGold.intensity = 15 * lightMult;
+    if (this.lightViolet) this.lightViolet.intensity = 15 * lightMult;
+
+    if (this.carbonMat) this.carbonMat.emissiveIntensity = 0.42 * emissiveMult;
+    if (this.fCoreMat) this.fCoreMat.emissiveIntensity = 0.40 * emissiveMult;
+    if (this.bondMat) this.bondMat.emissiveIntensity = 0.36 * emissiveMult;
+    if (this.hexAtomMat) this.hexAtomMat.emissiveIntensity = 0.36 * emissiveMult;
+    if (this.orbMat) this.orbMat.emissiveIntensity = 0.20 * emissiveMult;
+    if (this.hudDialMat) this.hudDialMat.opacity = Math.min(0.75, 0.32 + t * 0.34);
+    if (this.starCoronaMat) this.starCoronaMat.opacity = Math.min(0.65, 0.22 + t * 0.30);
+    if (this.starfieldMat) this.starfieldMat.opacity = Math.min(0.78, 0.32 + t * 0.38);
+    if (this.galaxyPtsMat) this.galaxyPtsMat.opacity = Math.min(0.70, 0.28 + t * 0.34);
+    if (this.treeGoldMat) this.treeGoldMat.emissiveIntensity = 0.48 * emissiveMult;
+    if (this.helixTubeMats) {
+      this.helixTubeMats.forEach((m) => {
+        m.emissiveIntensity = 0.42 * emissiveMult;
+        m.opacity = Math.min(0.72, 0.38 + t * 0.26);
+      });
+    }
+    if (this.coreRingMats) {
+      this.coreRingMats.forEach((m) => {
+        m.opacity = Math.min(0.72, 0.30 + t * 0.34);
+      });
+    }
+    if (this.snowMat) {
+      const baseSnow = this.mode === "tree" ? 0.34 : 0.14;
+      this.snowMat.opacity = Math.min(0.72, baseSnow * (0.7 + t * 0.9));
+    }
+  }
+
   resetView() {
     const mob = this.width < 768 ? 1.2 : 1.0;
     const tiltX = this.mode === "galaxy" ? 0.58 : this.mode === "sphere" ? 0.14 : 0.06;
@@ -425,18 +477,16 @@ export class CosmosEngine {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    this.starfield = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({
-        size: 0.30,
-        map: this.glowTex,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.40,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
+    this.starfieldMat = new THREE.PointsMaterial({
+      size: 0.30,
+      map: this.glowTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.40,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.starfield = new THREE.Points(geo, this.starfieldMat);
     this.scene.add(this.starfield);
   }
 
@@ -481,15 +531,16 @@ export class CosmosEngine {
     this.crystalSubgroup.add(this.moleculeGroup);
 
     // 1a. Central Carbon Atom (C) — Obsidian-Graphite Metallic Sphere + Tech Rim
+    this.carbonMat = new THREE.MeshStandardMaterial({
+      color: 0x0b1d36,
+      emissive: 0x0a3956,
+      emissiveIntensity: 0.42,
+      metalness: 0.92,
+      roughness: 0.18,
+    });
     const carbonMesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.68, 32, 32),
-      new THREE.MeshStandardMaterial({
-        color: 0x0b1d36,
-        emissive: 0x0a3956,
-        emissiveIntensity: 0.42,
-        metalness: 0.92,
-        roughness: 0.18,
-      })
+      this.carbonMat
     );
     this.moleculeGroup.add(carbonMesh);
 
@@ -527,6 +578,7 @@ export class CosmosEngine {
       metalness: 0.72,
       roughness: 0.24,
     });
+    this.fCoreMat = fCoreMat;
     const fCloudMat = new THREE.MeshBasicMaterial({
       color: 0x2dd4bf,
       wireframe: true,
@@ -540,6 +592,7 @@ export class CosmosEngine {
       metalness: 0.85,
       roughness: 0.25,
     });
+    this.bondMat = bondMat;
     const pulseMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
 
     this.bondPulses = [];
@@ -593,6 +646,7 @@ export class CosmosEngine {
       metalness: 0.8,
       roughness: 0.25,
     });
+    this.hexAtomMat = hexAtomMat;
     const hexBondMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
@@ -615,6 +669,7 @@ export class CosmosEngine {
 
     // 1d. 3 Tilted Quantum Electron Orbitals (Bohr-Rutherford Chemistry meets Sci-Fi HUD)
     this.coreRings = [];
+    this.coreRingMats = [];
     const orbitalSpecs = [
       { r: 2.85, col: 0x22f5d6, segs: 3, arc: 1.65, rx: 1.05, ry: 0.25 },
       { r: 3.25, col: 0x38bdf8, segs: 4, arc: 1.15, rx: -0.92, ry: 1.05 },
@@ -623,6 +678,7 @@ export class CosmosEngine {
     orbitalSpecs.forEach((sp, idx) => {
       const gRing = new THREE.Group();
       const mat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.38 });
+      this.coreRingMats.push(mat);
       for (let s = 0; s < sp.segs; s++) {
         const seg = new THREE.Mesh(new THREE.TorusGeometry(sp.r, 0.025, 8, 40, sp.arc), mat);
         seg.rotation.z = (s * Math.PI * 2) / sp.segs;
@@ -644,16 +700,17 @@ export class CosmosEngine {
 
     // 1e. Equatorial Chemistry Holographic Telemetry Spectrometer Dial ("9·F·18.998 | C-F4 · 109.5°")
     const dialTex = createChemTechDialTexture();
+    this.hudDialMat = new THREE.MeshBasicMaterial({
+      map: dialTex,
+      transparent: true,
+      opacity: 0.38,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     const hudDial = new THREE.Mesh(
       new THREE.PlaneGeometry(7.2, 7.2),
-      new THREE.MeshBasicMaterial({
-        map: dialTex,
-        transparent: true,
-        opacity: 0.38,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
+      this.hudDialMat
     );
     hudDial.rotation.x = Math.PI / 2;
     this.hudDial = hudDial;
@@ -706,16 +763,15 @@ export class CosmosEngine {
       this.apexRings.push(rg);
     });
 
-    const starCorona = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: this.glowTex,
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.28,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
+    this.starCoronaMat = new THREE.SpriteMaterial({
+      map: this.glowTex,
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const starCorona = new THREE.Sprite(this.starCoronaMat);
     starCorona.scale.set(4.8, 4.8, 1);
     this.starSubgroup.add(starCorona);
     this.coreGroup.add(this.starSubgroup);
@@ -763,6 +819,7 @@ export class CosmosEngine {
     // B. HELIX GUIDE
     const helixG = new THREE.Group();
     const strandColors = [0x22f5d6, 0x818cf8];
+    this.helixTubeMats = [];
     for (let s = 0; s < 2; s++) {
       const pts = [];
       for (let i = 0; i <= 120; i++) {
@@ -771,15 +828,17 @@ export class CosmosEngine {
         const ang = t * Math.PI * 7.5 + s * Math.PI;
         pts.push(new THREE.Vector3(Math.cos(ang) * 5.4, y, Math.sin(ang) * 5.4));
       }
+      const tubeMat = new THREE.MeshStandardMaterial({
+        color: strandColors[s],
+        emissive: strandColors[s],
+        emissiveIntensity: 0.45,
+        transparent: true,
+        opacity: 0.46,
+      });
+      this.helixTubeMats.push(tubeMat);
       const tube = new THREE.Mesh(
         new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.085, 8, false),
-        new THREE.MeshStandardMaterial({
-          color: strandColors[s],
-          emissive: strandColors[s],
-          emissiveIntensity: 0.45,
-          transparent: true,
-          opacity: 0.46,
-        })
+        tubeMat
       );
       helixG.add(tube);
     }
@@ -806,16 +865,17 @@ export class CosmosEngine {
       const ang = t * Math.PI * 10.5;
       goldPts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r));
     }
+    this.treeGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xd9b86c,
+      emissive: 0xc27b14,
+      emissiveIntensity: 0.52,
+      roughness: 0.28,
+      metalness: 0.78,
+    });
     treeG.add(
       new THREE.Mesh(
         new THREE.TubeGeometry(new THREE.CatmullRomCurve3(goldPts), 220, 0.085, 8, false),
-        new THREE.MeshStandardMaterial({
-          color: 0xd9b86c,
-          emissive: 0xc27b14,
-          emissiveIntensity: 0.52,
-          roughness: 0.28,
-          metalness: 0.78,
-        })
+        this.treeGoldMat
       )
     );
     const cyanPts = [];
@@ -872,20 +932,16 @@ export class CosmosEngine {
     const gGeo = new THREE.BufferGeometry();
     gGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3));
     gGeo.setAttribute("color", new THREE.BufferAttribute(gCol, 3));
-    galG.add(
-      new THREE.Points(
-        gGeo,
-        new THREE.PointsMaterial({
-          size: 0.28,
-          map: this.glowTex,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.36,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
-      )
-    );
+    this.galaxyPtsMat = new THREE.PointsMaterial({
+      size: 0.28,
+      map: this.glowTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    galG.add(new THREE.Points(gGeo, this.galaxyPtsMat));
     [
       { r: 4.8, col: 0x22f5d6 },
       { r: 8.8, col: 0xa78bfa },
@@ -940,6 +996,7 @@ export class CosmosEngine {
       roughness: 0.38,
       metalness: 0.55,
     });
+    this.orbMat = orbMat;
     this.orbInstanced = new THREE.InstancedMesh(orbGeo, orbMat, n);
     this.orbInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.rootGroup.add(this.orbInstanced);
@@ -1020,6 +1077,8 @@ export class CosmosEngine {
         sprite,
         baseScaleX,
         baseScaleY,
+        currentBoost: 1.0,
+        selectHold: 0,
         pulse: 0,
         matched: true,
       };
@@ -1141,7 +1200,9 @@ export class CosmosEngine {
     const isApexMode = this.mode === "tree" || this.mode === "helix";
     this.crystalSubgroup.visible = !isApexMode;
     this.starSubgroup.visible = isApexMode;
-    this.snowMat.opacity = this.mode === "tree" ? 0.72 : 0.22;
+    const t = ((this.brightness || 0.62) - 0.2) / 0.8;
+    const baseSnow = this.mode === "tree" ? 0.34 : 0.14;
+    this.snowMat.opacity = Math.min(0.72, baseSnow * (0.7 + t * 0.9));
   }
 
   setMode(mode) {
@@ -1191,6 +1252,7 @@ export class CosmosEngine {
     if (!nd) return;
     this.selectedId = item.id;
     nd.pulse = 1.0;
+    nd.selectHold = 1.1;
 
     // Smoothly slerp the 3D rootGroup quaternion so this node rotates directly toward the viewer (+Z)!
     const localDir = nd.targets[this.mode].clone().normalize();
@@ -1299,9 +1361,18 @@ export class CosmosEngine {
 
     // Mouse controls
     this.canvas.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY));
+    this.canvas.addEventListener("mouseleave", () => {
+      this.hoveredId = null;
+      this.starHovered = false;
+    });
     window.addEventListener("mousemove", (e) => {
       if (this.isDragging) {
         moveDrag(e.clientX, e.clientY);
+        return;
+      }
+      if (e.target !== this.canvas) {
+        this.hoveredId = null;
+        this.starHovered = false;
         return;
       }
       updatePointer(e.clientX, e.clientY);
@@ -1351,8 +1422,9 @@ export class CosmosEngine {
             e.touches[0].clientX - e.touches[1].clientX,
             e.touches[0].clientY - e.touches[1].clientY
           );
-          if (this._pinchDist > 0) {
-            this.targetCamZ = Math.max(9.5, Math.min(46, this.targetCamZ * (this._pinchDist / d)));
+          if (this._pinchDist > 0 && d > 0) {
+            const ratio = Math.pow(this._pinchDist / d, 1.48);
+            this.targetCamZ = Math.max(8.5, Math.min(48, this.targetCamZ * ratio));
           }
           this._pinchDist = d;
         } else if (this.isDragging && e.touches.length === 1) {
@@ -1373,12 +1445,12 @@ export class CosmosEngine {
       { passive: true }
     );
 
-    // Smooth Wheel Zoom (zoom right inside to admire the C-F4 Molecular Core!)
+    // Smooth & Responsive Wheel Zoom (faster zoom in/out speed)
     this.canvas.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
-        this.targetCamZ = Math.max(9.5, Math.min(46, this.targetCamZ + e.deltaY * 0.018));
+        this.targetCamZ = Math.max(8.5, Math.min(48, this.targetCamZ + e.deltaY * 0.036));
       },
       { passive: false }
     );
@@ -1389,9 +1461,10 @@ export class CosmosEngine {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.time += dt;
 
-    // 1. Camera Smooth Zoom & Free 360° Quaternion Rotation
-    this.camera.position.z += (this.targetCamZ - this.camera.position.z) * 0.08;
-    this.camera.position.y += (this.targetCamY - this.camera.position.y) * 0.08;
+    // 1. Camera Smooth & Snappy Zoom + Free 360° Quaternion Rotation
+    const camLerp = 1 - Math.exp(-11.5 * dt);
+    this.camera.position.z += (this.targetCamZ - this.camera.position.z) * camLerp;
+    this.camera.position.y += (this.targetCamY - this.camera.position.y) * camLerp;
     this.camera.lookAt(0, 0, 0);
 
     if (!this.isDragging) {
@@ -1508,20 +1581,39 @@ export class CosmosEngine {
       const isExp = this.exploredSet.has(nd.item.id);
       if (isSel) selectedNode = nd;
 
-      nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
-      const boost = 1 + (isSel ? 0.30 : isHov ? 0.22 : 0) + nd.pulse * 0.28;
-      nd.sprite.scale.set(nd.baseScaleX * boost, nd.baseScaleY * boost, 1);
+      if (nd.selectHold > 0) nd.selectHold = Math.max(0, nd.selectHold - dt);
 
-      // Gentle 3D depth-based opacity: front models stay clear & calm, back models recede smoothly
+      nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
+
+      // Enlarge cleanly when hovered or selected; slowly ease back to 1.0x when mouse moves away!
+      const targetBoost = isHov
+        ? isSel
+          ? 1.72
+          : 1.58
+        : nd.selectHold > 0
+          ? 1.66
+          : 1.0 + nd.pulse * 0.22;
+      const scaleRate =
+        targetBoost > nd.currentBoost
+          ? 1 - Math.exp(-10.5 * dt) // brisk enlarge
+          : 1 - Math.exp(-1.85 * dt); // slow, silky recovery after mouse moves away
+      nd.currentBoost += (targetBoost - nd.currentBoost) * scaleRate;
+      nd.sprite.scale.set(nd.baseScaleX * nd.currentBoost, nd.baseScaleY * nd.currentBoost, 1);
+
+      // Gentle 3D depth-based opacity scaled by live brightness switcher
       this._tmpWorldPos.copy(nd.pos).applyQuaternion(this.rootGroup.quaternion);
       const depthT = THREE.MathUtils.clamp((this._tmpWorldPos.z + 10.5) / 21.0, 0, 1);
-      let targetOp = nd.matched
+      const baseOp = nd.matched
         ? nd.item.featured
-          ? 0.34 + depthT * 0.42
-          : 0.18 + depthT * 0.36
+          ? (0.34 + depthT * 0.44) * this.labelOpacityScale
+          : (0.19 + depthT * 0.37) * this.labelOpacityScale
         : 0.06;
-      if (isSel || isHov || nd.pulse > 0.15) targetOp = 0.90;
-      nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * 0.12;
+      const targetOp =
+        isHov || nd.selectHold > 0 || nd.pulse > 0.15
+          ? Math.min(0.98, 0.92 * Math.max(0.92, this.labelOpacityScale))
+          : Math.min(0.95, baseOp);
+      const opRate = targetOp > nd.sprite.material.opacity ? 0.18 : 0.06;
+      nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * opRate;
 
       this._dummyObj.position.copy(nd.pos);
       const orbScale =

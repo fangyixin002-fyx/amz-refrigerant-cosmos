@@ -1,7 +1,7 @@
-import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225e";
-import { CosmosEngine } from "./engine3d.js?v=20261225e";
-import { soundEngine } from "./audio.js?v=20261225e";
-import { generateBrandPoster } from "./poster.js?v=20261225e";
+import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225f";
+import { CosmosEngine } from "./engine3d.js?v=20261225f";
+import { soundEngine } from "./audio.js?v=20261225f";
+import { generateBrandPoster } from "./poster.js?v=20261225f";
 
 // --- Bilingual Dictionary ---
 const I18N = {
@@ -19,6 +19,10 @@ const I18N = {
     spdSlow: "极慢",
     spdGentle: "舒缓",
     spdCruise: "巡航",
+    brightTitle: "画面亮度调节",
+    brightLow: "低 · 护眼",
+    brightMed: "中 · 默认",
+    brightHigh: "高 · 炫彩",
     legHfo: "第四代 HFO / 低碳",
     legNat: "自然 / 无机工质",
     legHfc: "HFC / 主流混配",
@@ -80,6 +84,10 @@ const I18N = {
     spdSlow: "Slow",
     spdGentle: "Calm",
     spdCruise: "Cruise",
+    brightTitle: "Scene Brightness",
+    brightLow: "Low",
+    brightMed: "Medium",
+    brightHigh: "High",
     legHfo: "4th-Gen HFO / Eco",
     legNat: "Natural / Inorganic",
     legHfc: "HFC / Blends",
@@ -247,6 +255,9 @@ function applyI18n() {
   });
   document.getElementById("searchInput").placeholder = dict.searchPlaceholder;
   document.getElementById("btnLang").textContent = state.lang === "zh" ? "EN" : "中文";
+  if (typeof brightnessText !== "undefined" && brightnessText) {
+    brightnessText.textContent = getBrightnessBadge(currentBrightness);
+  }
   if (state.currentItem && !document.getElementById("detailModal").classList.contains("hidden")) {
     renderDetailContent(state.currentItem);
   }
@@ -823,10 +834,73 @@ document.getElementById("btnRotReset").addEventListener("click", () => {
   showToast(state.lang === "en" ? "View recentered" : "已重置 3D 居中视角");
 });
 
+// Brightness Switcher Wiring (Default: Medium 62%)
+const btnBrightness = document.getElementById("btnBrightness");
+const brightnessPopover = document.getElementById("brightnessPopover");
+const brightnessText = document.getElementById("brightnessText");
+const brightnessPct = document.getElementById("brightnessPct");
+const brightnessSlider = document.getElementById("brightnessSlider");
+let currentBrightness = 0.62;
+
+function getBrightnessBadge(val) {
+  if (state.lang === "en") {
+    return val <= 0.45 ? "Low" : val >= 0.80 ? "High" : "Med";
+  }
+  return val <= 0.45 ? "低" : val >= 0.80 ? "高" : "中";
+}
+
+function applyBrightnessUI(val) {
+  currentBrightness = Math.max(0.2, Math.min(1.0, Number(val) || 0.62));
+  engine.setBrightness(currentBrightness);
+  const pct = Math.round(currentBrightness * 100);
+  if (brightnessSlider) brightnessSlider.value = String(pct);
+  if (brightnessPct) brightnessPct.textContent = `${pct}%`;
+  if (brightnessText) brightnessText.textContent = getBrightnessBadge(currentBrightness);
+  document.querySelectorAll(".bp-btn[data-b]").forEach((btn) => {
+    const bv = Number(btn.dataset.b);
+    btn.classList.toggle("active", Math.abs(bv - currentBrightness) < 0.08);
+  });
+}
+
+if (btnBrightness && brightnessPopover) {
+  btnBrightness.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isHidden = brightnessPopover.classList.toggle("hidden");
+    btnBrightness.classList.toggle("open", !isHidden);
+    soundEngine.playChime(587.33, 0.06);
+  });
+  brightnessPopover.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", () => {
+    brightnessPopover.classList.add("hidden");
+    btnBrightness.classList.remove("open");
+  });
+}
+
+document.querySelectorAll(".bp-btn[data-b]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = Number(btn.dataset.b);
+    applyBrightnessUI(val);
+    soundEngine.playChime(val <= 0.45 ? 440 : val >= 0.80 ? 698.46 : 554.37, 0.07);
+    const label =
+      state.lang === "en"
+        ? `Brightness: ${getBrightnessBadge(val)} (${Math.round(val * 100)}%)`
+        : `亮度已调至：${val <= 0.45 ? "护眼低亮" : val >= 0.80 ? "炫彩高亮" : "标准中等"} (${Math.round(val * 100)}%)`;
+    showToast(label);
+  });
+});
+
+if (brightnessSlider) {
+  brightnessSlider.addEventListener("input", () => {
+    applyBrightnessUI(Number(brightnessSlider.value) / 100);
+  });
+}
+
 // Keyboard shortcuts
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     ["detailModal", "searchModal", "compareModal", "starModal", "contactModal"].forEach(closeModal);
+    if (brightnessPopover) brightnessPopover.classList.add("hidden");
+    if (btnBrightness) btnBrightness.classList.remove("open");
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     openSearch();
@@ -846,6 +920,7 @@ window.addEventListener("keydown", (e) => {
 updateProgressUI();
 updateCompareBadge();
 applyI18n();
+applyBrightnessUI(0.62);
 
 // Fade stage hint gently after 9 seconds
 setTimeout(() => {
