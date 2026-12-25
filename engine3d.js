@@ -271,6 +271,9 @@ export class CosmosEngine {
     this.clock = new THREE.Clock();
     this.supernovaWave = -1;
     this._pausedByVisibility = false;
+    this._pausedByView = false;
+    this.labelFocusMode = "focus"; // "focus" (clean readable density) | "all" (all 267 labels)
+    this.isFilterActive = false;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -1332,8 +1335,20 @@ export class CosmosEngine {
     }
   }
 
-  setFilter(fn) {
+  setLabelFocusMode(mode) {
+    this.labelFocusMode = mode === "all" ? "all" : "focus";
+  }
+
+  setPausedByView(paused) {
+    this._pausedByView = Boolean(paused);
+    if (!this._pausedByView) {
+      this.clock.getDelta();
+    }
+  }
+
+  setFilter(fn, isFiltered = false) {
     this.filterFn = fn;
+    this.isFilterActive = Boolean(isFiltered);
     for (const nd of this.nodes) {
       nd.matched = fn(nd.item);
     }
@@ -1592,7 +1607,7 @@ export class CosmosEngine {
 
   _loop() {
     this._raf = requestAnimationFrame(this._loop);
-    if (this._pausedByVisibility) return;
+    if (this._pausedByVisibility || this._pausedByView) return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.time += dt;
 
@@ -1722,17 +1737,27 @@ export class CosmosEngine {
       this._tmpWorldPos.copy(nd.pos).applyQuaternion(this.rootGroup.quaternion);
       const depthT = THREE.MathUtils.clamp((this._tmpWorldPos.z + 10.5) / 21.0, 0, 1);
 
-      // Mobile draw-call & overdraw culling: hide filtered or deep back-hemisphere minor labels!
-      const hideOnMobile =
-        this.isMobile &&
-        !isSel &&
-        !isHov &&
-        nd.selectHold <= 0 &&
-        nd.pulse <= 0.05 &&
-        (!nd.matched || (!nd.item.featured && depthT < 0.28));
+      // Readable density control:
+      // - Mobile default ("focus"): show featured/supply models + any active filter/search/selected model
+      // - Desktop default ("focus"): hide minor rear-hemisphere labels so foreground codes stay ultra-legible!
+      const isPriority = isSel || isHov || nd.selectHold > 0 || nd.pulse > 0.05;
+      let hideLabel = false;
+      if (!isPriority) {
+        if (!nd.matched) {
+          hideLabel = this.isMobile || this.isFilterActive;
+        } else if (this.labelFocusMode === "focus" && !this.isFilterActive) {
+          if (this.isMobile) {
+            hideLabel = !nd.item.featured || depthT < 0.24;
+          } else {
+            hideLabel = !nd.item.featured && depthT < 0.56;
+          }
+        } else if (this.isMobile) {
+          hideLabel = !nd.item.featured && depthT < 0.34;
+        }
+      }
 
-      nd.sprite.visible = !hideOnMobile;
-      if (!hideOnMobile) {
+      nd.sprite.visible = !hideLabel;
+      if (!hideLabel) {
         nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.40, nd.pos.z);
 
         // Selected or hovered model code always renders cleanly in front — never obscured by any orb!
@@ -1757,13 +1782,13 @@ export class CosmosEngine {
 
         const baseOp = nd.matched
           ? nd.item.featured
-            ? (0.34 + depthT * 0.44) * this.labelOpacityScale
-            : (0.19 + depthT * 0.37) * this.labelOpacityScale
+            ? (0.42 + depthT * 0.48) * this.labelOpacityScale
+            : (0.20 + depthT * 0.42) * this.labelOpacityScale
           : 0.06;
         const targetOp =
           isHov || nd.selectHold > 0 || nd.pulse > 0.15
-            ? Math.min(0.98, 0.94 * Math.max(0.92, this.labelOpacityScale))
-            : Math.min(0.95, baseOp);
+            ? Math.min(0.99, 0.96 * Math.max(0.94, this.labelOpacityScale))
+            : Math.min(0.96, baseOp);
         const opRate = targetOp > nd.sprite.material.opacity ? 0.18 : 0.06;
         nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * opRate;
       }

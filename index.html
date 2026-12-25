@@ -10,7 +10,7 @@
   <meta property="og:description" content="267 个 ASHRAE 制冷剂 3D 交互图谱 · 物性参数/GWP/ODP/施工注意事项 · 免费自定义对比 · 询价联系 18767061234 方经理" />
   <meta name="theme-color" content="#030714" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpolygon points='20,2 36,11 36,29 20,38 4,29 4,11' stroke='%2322f5d6' stroke-width='2.5' fill='%23071430'/%3E%3Cpolygon points='20,9 30,27 10,27' stroke='%2338bdf8' stroke-width='2' fill='rgba(34,245,214,0.18)'/%3E%3Ccircle cx='20' cy='21' r='3.5' fill='%23fbbf24'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261225k" />
+  <link rel="stylesheet" href="./styles.css?v=20261225m" />
   <script type="importmap">
     {
       "imports": {
@@ -36,7 +36,7 @@
 
   <!-- Top Header HUD -->
   <header class="hud-top">
-    <div class="brand-cluster">
+    <div id="btnCompany" class="brand-cluster brand-clickable" role="button" tabindex="0" title="查看浙江埃美泽新材料有限公司介绍与供应能力">
       <div class="brand-emblem" title="浙江埃美泽新材料有限公司">
         <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -55,12 +55,24 @@
         <div class="brand-title" data-i18n="company">浙江埃美泽新材料有限公司</div>
         <div class="brand-sub">
           <span class="badge-live"></span>
-          <span data-i18n="subtitle">267 制冷剂星穹图谱 · AMZ COSMOS</span>
+          <span data-i18n="subtitle">267 制冷剂选型与采购平台 · 了解供应 ▸</span>
         </div>
       </div>
     </div>
 
     <div class="top-actions">
+      <button id="btnSelectorTop" class="glass-pill selector-cta-pill" title="按用途/安全等级/GWP/旧型号快速选型">
+        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+        </svg>
+        <span data-i18n="btnQuickSelect">快速选型</span>
+      </button>
+      <button id="btnCatalogToggle" class="glass-pill catalog-toggle-pill" title="在 3D 星穹与 267 专业目录列表之间切换">
+        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
+          <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>
+        </svg>
+        <span id="catalogToggleText" data-i18n="btnCatalog">列表目录</span>
+      </button>
       <button id="btnContact" class="glass-pill contact-cta-pill" title="业务询价与微信联系">
         <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
           <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
@@ -114,15 +126,33 @@
     </div>
   </header>
 
-  <!-- Filter Bar (Floating top-center on desktop, scrollable strip below header on mobile) -->
+  <!-- Desktop Filter Bar -->
   <nav class="filter-bar" aria-label="Category Filters">
     <button class="filter-chip active" data-filter="all" data-i18n="filterAll">全部 267</button>
+    <button class="filter-chip" data-filter="amz" data-i18n="filterAmz">埃美泽供应 (48)</button>
     <button class="filter-chip" data-filter="featured" data-i18n="filterFeatured">明星主推</button>
     <button class="filter-chip" data-filter="hfo" data-i18n="filterHfo">第四代 HFO</button>
     <button class="filter-chip" data-filter="lowgwp" data-i18n="filterLowGwp">超低 GWP &lt;150</button>
     <button class="filter-chip" data-filter="a1" data-i18n="filterA1">A1 安全不燃</button>
     <button class="filter-chip" data-filter="natural" data-i18n="filterNatural">自然工质</button>
+    <button id="btnLabelDensity" class="filter-chip density-chip" type="button" title="切换星图标签密度">精简标签</button>
   </nav>
+
+  <!-- Mobile Dedicated Clean Search + Filter Sheet + Quick Entry Strip (zero truncated chips!) -->
+  <div id="mobileUtilityBar" class="mobile-utility-bar">
+    <button id="btnMobileSearchTrigger" class="mob-search-pill" type="button">
+      <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none">
+        <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <span data-i18n="mobSearchHint">搜型号 / 用途 / 替代…</span>
+    </button>
+    <button id="btnMobileFilter" class="mob-util-pill" type="button">
+      <span data-i18n="mobFilterBtn">筛选</span>
+      <span id="mobFilterBadge" class="mob-filter-dot hidden"></span>
+    </button>
+    <button id="btnMobileSelector" class="mob-util-pill mob-util-accent" type="button" data-i18n="btnQuickSelect">快速选型</button>
+    <button id="btnMobileCatalog" class="mob-util-pill" type="button" data-i18n="mobListBtn">列表</button>
+  </div>
 
   <!-- Floating Interactive Hint -->
   <div id="stageHint" class="stage-hint">
@@ -193,6 +223,9 @@
     </div>
 
     <div class="action-dock">
+      <button id="btnSelectorDock" class="dock-secondary-btn dock-select-btn" title="快速选型向导">
+        <span data-i18n="btnQuickSelect">⚡ 快速选型</span>
+      </button>
       <button id="btnRandom" class="dock-secondary-btn" title="随机探索一个型号">
         <span data-i18n="btnRandom">随机探索</span>
       </button>
@@ -214,10 +247,19 @@
           <h2 class="detail-code" id="detailCode">R1234yf</h2>
           <p class="detail-name" id="detailName">2,3,3,3-四氟丙烯</p>
         </div>
-        <button class="close-btn" data-close="detailModal" aria-label="Close">✕</button>
+        <div class="sheet-head-actions">
+          <button id="btnShareModel" class="share-link-btn" type="button" title="复制该型号独立分享链接">🔗 <span data-i18n="btnCopyLink">分享链接</span></button>
+          <button class="close-btn" data-close="detailModal" aria-label="Close">✕</button>
+        </div>
       </div>
 
       <div class="sheet-body">
+        <!-- Data Provenance, Standard Basis & AMZ Supply Status -->
+        <div class="provenance-strip" id="detailProvenance">
+          <div class="prov-badges" id="detailProvBadges"></div>
+          <div class="prov-meta" id="detailProvMeta">标准基准：ASHRAE 34-2024 / IPCC AR5 (100年期) · 更新：2026-12</div>
+        </div>
+
         <div class="formula-box">
           <span class="label-cap" data-i18n="lblFormula">化学分子式 / 组分配比</span>
           <div class="formula-val" id="detailFormula">CF3CF=CH2</div>
@@ -227,7 +269,7 @@
         <div class="eco-panel">
           <div class="gwp-block">
             <div class="eco-top">
-              <span class="label-cap">GWP (100yr)</span>
+              <span class="label-cap">GWP (IPCC AR5 · 100yr)</span>
               <span class="gwp-number" id="detailGwp">1</span>
             </div>
             <div class="gwp-track">
@@ -242,11 +284,19 @@
           </div>
         </div>
 
-        <!-- Thermophysical Specs Grid -->
-        <div class="specs-grid">
+        <!-- Thermophysical Specs Grid (Now includes Temperature Glide!) -->
+        <div class="specs-grid specs-grid-5">
           <div class="spec-cell">
             <span class="label-cap" data-i18n="lblBp">标准沸点</span>
             <strong id="detailBp">-29.5 °C</strong>
+          </div>
+          <div class="spec-cell">
+            <span class="label-cap" data-i18n="lblGlide">温度滑移</span>
+            <strong id="detailGlide">0 °C</strong>
+          </div>
+          <div class="spec-cell">
+            <span class="label-cap" data-i18n="lblSafety">ASHRAE 安全</span>
+            <strong id="detailSafety">A2L</strong>
           </div>
           <div class="spec-cell">
             <span class="label-cap" data-i18n="lblCt">临界温度</span>
@@ -256,9 +306,18 @@
             <span class="label-cap" data-i18n="lblCp">临界压力</span>
             <strong id="detailCp">3.38 MPa</strong>
           </div>
-          <div class="spec-cell">
-            <span class="label-cap" data-i18n="lblSafety">ASHRAE 安全</span>
-            <strong id="detailSafety">A2L</strong>
+        </div>
+
+        <!-- Replacement Boundary & Equipment Compatibility (P0 Safety Governance) -->
+        <div class="replace-box" id="detailReplaceBox">
+          <div class="replace-head">
+            <span class="replace-title" data-i18n="lblReplaceTitle">替代关系与设备适配边界</span>
+            <span class="replace-pill" id="detailReplaceBadge">仅限新设备选型</span>
+          </div>
+          <p class="replace-note" id="detailReplaceNote"></p>
+          <div class="replace-equip">
+            <span class="prec-tag" data-i18n="lblEquipCompat">设备适配</span>
+            <span class="prec-val" id="detailReplaceEquip"></span>
           </div>
         </div>
 
@@ -277,12 +336,13 @@
           <p id="detailInsight"></p>
         </div>
 
-        <!-- Engineering Precautions (Vacuum / Charging / Oil / Safety) -->
+        <!-- Engineering Precautions (Vacuum / Charging / Oil / Safety + Engineering Disclaimer) -->
         <div class="precaution-box">
           <div class="precaution-title">
             <span>⚠</span>
-            <span data-i18n="lblPrecautions">施工与安全注意事项</span>
+            <span data-i18n="lblPrecautions">施工与安全工程参考指引</span>
           </div>
+          <div class="prec-disclaimer" id="detailDisclaimer"></div>
           <div class="precaution-list">
             <div class="prec-row">
               <span class="prec-tag" data-i18n="lblVac">抽真空</span>
@@ -337,7 +397,44 @@
         <input id="searchInput" type="text" autocomplete="off" placeholder="搜索型号(R454B)、分子式、热泵/液冷/半导体..." />
         <button class="close-btn" data-close="searchModal">✕</button>
       </div>
-      <div class="search-meta" id="searchCount">共 267 个型号</div>
+      <!-- Multi-Criteria Combined Filter Bar inside Search -->
+      <div class="search-combo-filters">
+        <select id="sfUse" class="combo-sel" aria-label="按用途筛选">
+          <option value="">全部用途</option>
+          <option value="ac">空调 / VRF</option>
+          <option value="coldchain">冷链 / 冷库</option>
+          <option value="heatpump">热泵 / 烘干</option>
+          <option value="auto">汽车 / 新能源</option>
+          <option value="industrial">工业冷水机 / ORC</option>
+          <option value="liquid_semi">液冷 / 半导体</option>
+          <option value="feedstock">化工原料 / 消防发泡</option>
+        </select>
+        <select id="sfTemp" class="combo-sel" aria-label="按温区筛选">
+          <option value="">全部温区</option>
+          <option value="cryo">超低温 (≤-55°C)</option>
+          <option value="low">低温冷链 (-55~-35°C)</option>
+          <option value="mid">中温空调 (-35~0°C)</option>
+          <option value="high">高温/液冷 (>0°C)</option>
+        </select>
+        <select id="sfSafety" class="combo-sel" aria-label="按安全等级筛选">
+          <option value="">全部安全等级</option>
+          <option value="A1">A1 不燃低毒</option>
+          <option value="A2L">A2L 微燃</option>
+          <option value="A2">A2 较易燃</option>
+          <option value="A3">A3 易燃自然</option>
+          <option value="B">B 类工业专用</option>
+        </select>
+        <select id="sfGwp" class="combo-sel" aria-label="按GWP筛选">
+          <option value="">全部 GWP</option>
+          <option value="150">超低 GWP &lt;150</option>
+          <option value="750">中低 GWP &lt;750</option>
+          <option value="2000">GWP &lt;2000</option>
+        </select>
+      </div>
+      <div class="search-meta-bar">
+        <span class="search-meta" id="searchCount">共 267 个型号</span>
+        <label class="supply-only-chk"><input type="checkbox" id="sfSupplyOnly" /> 仅看埃美泽主营供应 (48)</label>
+      </div>
       <div class="search-results" id="searchResults"></div>
     </div>
   </section>
@@ -374,6 +471,10 @@
         <button class="preset-chip" data-pair="R245fa,R1233zd(E)">R245fa vs R1233zd(E)</button>
       </div>
       <div id="compareContent" class="compare-content"></div>
+      <div class="compare-footer-bar">
+        <button id="btnExportCompare" class="btn-outline" type="button" data-i18n="btnExportCmp">📄 导出对比报告 (PNG)</button>
+        <button id="btnCompareInquiry" class="btn-primary" type="button" data-i18n="btnCmpInquiry">📞 带对比型号询价</button>
+      </div>
     </div>
   </section>
 
@@ -437,9 +538,33 @@
           <div class="cp-number">18767061234 <span class="cp-name">方经理</span></div>
         </div>
         <div class="cp-actions">
-          <a href="tel:18767061234" class="cp-btn cp-call" data-i18n="cntCall">📞 拨打</a>
+          <a href="tel:18767061234" class="cp-btn cp-call" data-i18n="cntCall">拨打电话</a>
           <button id="btnCopyPhone" class="cp-btn cp-copy" type="button" data-i18n="cntCopy">复制号码</button>
         </div>
+      </div>
+
+      <!-- Procurement Demand Template Builder (1-click WeChat copy!) -->
+      <div class="inquiry-builder">
+        <div class="ib-row">
+          <span class="ib-lbl">包装规格</span>
+          <div class="ib-pills" id="inqPkgPills">
+            <button type="button" class="ib-pill active" data-val="钢瓶 (10-13.6kg)">钢瓶</button>
+            <button type="button" class="ib-pill" data-val="大瓶 (22.7kg)">大瓶</button>
+            <button type="button" class="ib-pill" data-val="400kg/926L 吨桶">吨桶</button>
+            <button type="button" class="ib-pill" data-val="ISO 罐箱/槽车">ISO罐箱</button>
+          </div>
+        </div>
+        <div class="ib-row">
+          <span class="ib-lbl">预计用量</span>
+          <div class="ib-pills" id="inqQtyPills">
+            <button type="button" class="ib-pill active" data-val="样品/小批量试机">样品/试机</button>
+            <button type="button" class="ib-pill" data-val="1-5 吨">1-5 吨</button>
+            <button type="button" class="ib-pill" data-val="5-20 吨">5-20 吨</button>
+            <button type="button" class="ib-pill" data-val="整车/长期集采">整车集采</button>
+          </div>
+        </div>
+        <div class="ib-preview" id="inqTemplateText"></div>
+        <button id="btnCopyTemplate" class="btn-primary full-width ib-copy-btn" type="button">📋 一键复制询价单（扫码加微信直接发）</button>
       </div>
 
       <div class="contact-qr-wrap">
@@ -451,9 +576,207 @@
     </div>
   </section>
 
+  <!-- Quick Selector Wizard Modal (快速选型) -->
+  <section id="selectorModal" class="center-modal hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="selectorModal"></div>
+    <div class="modal-panel selector-panel">
+      <div class="modal-header">
+        <div>
+          <h3 data-i18n="selTitle">制冷剂快速选型助手</h3>
+          <p class="modal-sub" data-i18n="selSub">按用途、安全等级、GWP 红线与旧型号筛选合规候选方案</p>
+        </div>
+        <button class="close-btn" data-close="selectorModal">✕</button>
+      </div>
+      <div class="selector-form">
+        <div class="sel-grid">
+          <div class="sel-field">
+            <label for="qsUse">应用场景</label>
+            <select id="qsUse" class="combo-sel">
+              <option value="">不限用途</option>
+              <option value="ac">商用 / 家用空调与 VRF</option>
+              <option value="coldchain">冷链 / 商超 / 冷库冷冻</option>
+              <option value="heatpump">空气能热泵 / 工业烘干</option>
+              <option value="auto">汽车空调 / 新能源热管理</option>
+              <option value="industrial">工业冷水机 / ORC 余热</option>
+              <option value="liquid_semi">数据中心液冷 / 半导体</option>
+            </select>
+          </div>
+          <div class="sel-field">
+            <label for="qsLegacy">当前在用型号（评估替代）</label>
+            <select id="qsLegacy" class="combo-sel">
+              <option value="">无（全新设备选型）</option>
+              <option value="R410A">替代 R410A（空调/热泵）</option>
+              <option value="R404A">替代 R404A / R507A（冷链）</option>
+              <option value="R22">替代 R22（存量空调/冷库）</option>
+              <option value="R134a">替代 R134a（汽车/冷水机）</option>
+              <option value="R123">替代 R123 / R245fa（离心/高温）</option>
+              <option value="R23">替代 R23 / R508B（超低温）</option>
+            </select>
+          </div>
+          <div class="sel-field">
+            <label for="qsSafety">安全等级</label>
+            <select id="qsSafety" class="combo-sel">
+              <option value="">不限安全等级</option>
+              <option value="A1">仅限 A1（不燃低毒）</option>
+              <option value="A2L">A2L（低毒微燃）</option>
+              <option value="A3">A3（自然易燃工质）</option>
+              <option value="B">B 类（工业氨/低压）</option>
+            </select>
+          </div>
+          <div class="sel-field">
+            <label for="qsGwp">GWP 上限 (AR5)</label>
+            <select id="qsGwp" class="combo-sel">
+              <option value="">不限 GWP</option>
+              <option value="150">超低 GWP &lt; 150 (EU F-Gas)</option>
+              <option value="750">中低 GWP &lt; 750 (北美/中国)</option>
+              <option value="1500">常规 GWP &lt; 1500</option>
+            </select>
+          </div>
+          <div class="sel-field">
+            <label for="qsTemp">目标温区（标准沸点）</label>
+            <select id="qsTemp" class="combo-sel">
+              <option value="">不限温区</option>
+              <option value="cryo">超低温深冷 (≤ -55°C)</option>
+              <option value="low">低温冷冻 (-55 ~ -35°C)</option>
+              <option value="mid">中温空调 (-35 ~ 0°C)</option>
+              <option value="high">高温热泵/液冷 (> 0°C)</option>
+            </select>
+          </div>
+          <div class="sel-field">
+            <label for="qsRegion">目标市场 / 法规提示</label>
+            <select id="qsRegion" class="combo-sel">
+              <option value="cn">中国大陆（基加利修正案配额）</option>
+              <option value="eu">欧盟（F-Gas 2024 严标）</option>
+              <option value="us">北美（EPA AIM Act / SNAP）</option>
+            </select>
+          </div>
+        </div>
+        <div class="sel-toolbar">
+          <label class="supply-only-chk"><input type="checkbox" id="qsSupplyOnly" /> 仅显示埃美泽常规现货/主营供应</label>
+          <button id="btnQsReset" type="button" class="sel-reset-btn">重置条件</button>
+        </div>
+        <div id="qsRegionNote" class="sel-region-note"></div>
+      </div>
+      <div class="sel-res-head" id="qsResultCount">推荐候选型号</div>
+      <div id="qsResults" class="sel-results"></div>
+    </div>
+  </section>
+
+  <!-- 267 Full Catalog / List View Overlay (列表目录模式 — 零WebGL负担，适合手机与采购查找) -->
+  <section id="catalogOverlay" class="catalog-overlay hidden" aria-hidden="true">
+    <div class="catalog-head">
+      <div class="cat-top-row">
+        <div>
+          <h3>AMZ 制冷剂产品目录与 267 知识库</h3>
+          <p class="modal-sub">明确区分埃美泽主营供应、特种工业工质与历史参考档案</p>
+        </div>
+        <button id="btnBackTo3D" class="btn-primary cat-back-btn" type="button">返回 3D 星穹</button>
+      </div>
+      <div class="cat-tier-tabs" id="catTierTabs">
+        <button type="button" class="cat-tier active" data-tier="all">全部 267</button>
+        <button type="button" class="cat-tier" data-tier="amz_supply">埃美泽主营供应 (48)</button>
+        <button type="button" class="cat-tier" data-tier="specialty_fluid">特种工质 / 原料</button>
+        <button type="button" class="cat-tier" data-tier="knowledge_legacy">历史 / 知识参考</button>
+      </div>
+      <div class="cat-filters-row">
+        <input id="catSearchInput" class="cat-search-in" type="text" placeholder="搜索型号、中文名、用途、分子式…" />
+        <select id="catSafety" class="combo-sel">
+          <option value="">安全等级</option>
+          <option value="A1">A1</option>
+          <option value="A2L">A2L</option>
+          <option value="A2">A2</option>
+          <option value="A3">A3</option>
+          <option value="B">B类</option>
+        </select>
+        <select id="catGwp" class="combo-sel">
+          <option value="">GWP 范围</option>
+          <option value="150">&lt; 150</option>
+          <option value="750">&lt; 750</option>
+          <option value="2000">&lt; 2000</option>
+        </select>
+      </div>
+    </div>
+    <div class="cat-count-bar" id="catCountBar">显示 267 个型号</div>
+    <div id="catListBody" class="cat-list-body"></div>
+  </section>
+
+  <!-- Mobile Filter Bottom Sheet (Replaces truncated mobile filter row) -->
+  <section id="mobileFilterModal" class="detail-sheet hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="mobileFilterModal"></div>
+    <div class="sheet-card mob-filter-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <h3 style="font-size:17px;font-weight:700;">星图筛选与显示设置</h3>
+          <p class="modal-sub">按供应目录、世代或环保标准高亮 3D 型号</p>
+        </div>
+        <button class="close-btn" data-close="mobileFilterModal">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="section-block">
+          <span class="label-cap">快捷分类筛选</span>
+          <div class="mob-filter-grid" id="mobFilterGrid">
+            <button class="filter-chip active" data-filter="all">全部 267</button>
+            <button class="filter-chip" data-filter="amz">埃美泽供应 (48)</button>
+            <button class="filter-chip" data-filter="featured">明星主推 (54)</button>
+            <button class="filter-chip" data-filter="hfo">第四代 HFO</button>
+            <button class="filter-chip" data-filter="lowgwp">超低 GWP &lt;150</button>
+            <button class="filter-chip" data-filter="a1">A1 安全不燃</button>
+            <button class="filter-chip" data-filter="natural">自然工质</button>
+          </div>
+        </div>
+        <div class="section-block">
+          <span class="label-cap">3D 星图标签密度（护眼可读性）</span>
+          <div class="mob-density-row">
+            <button type="button" class="bp-btn active" data-density="focus">重点型号模式（推荐·清晰流畅）</button>
+            <button type="button" class="bp-btn" data-density="all">全量标签模式（显示更多）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Enterprise Brand & Supply Capability Modal (关于埃美泽) -->
+  <section id="companyModal" class="center-modal hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close="companyModal"></div>
+    <div class="modal-panel company-panel">
+      <div class="modal-header">
+        <div>
+          <div class="contact-badge" style="margin-bottom:6px;">中国氟硅之都 · 浙江衢州</div>
+          <h3>浙江埃美泽新材料有限公司</h3>
+          <p class="modal-sub">埃美泽 · 巨化制冷剂核心代理与含氟新材料综合供应链服务商</p>
+        </div>
+        <button class="close-btn" data-close="companyModal">✕</button>
+      </div>
+      <div class="company-body">
+        <div class="comp-card">
+          <h4>核心供应矩阵（48 款主营常备）</h4>
+          <p>覆盖第四代超低 GWP 含氟烯烃（R1234yf、R1234ze(E)、R1233zd(E)、R1336mzz(Z)、R454B、R448A、R449A）、第三代主流 HFC（R32、R134a、R410A、R404A、R507A、R407C）及超低温/电子消防特种工质（R23、R508B、R14、R116、R227ea、R245fa）。</p>
+        </div>
+        <div class="comp-grid">
+          <div class="comp-card">
+            <h4>全规格柔性包装</h4>
+            <p>支持 3kg–22.7kg 钢瓶、400kg/926L 吨桶、ISO Tank 罐箱及危化品专车全国直发，满足试机样品到大厂集采。</p>
+          </div>
+          <div class="comp-card">
+            <h4>品质合规与技术支持</h4>
+            <p>批次随货提供 COA 质检单与中英文 MSDS/SDS；协助客户评估中国基加利配额、欧盟 F-Gas 及北美 EPA 合规替代路线。</p>
+          </div>
+        </div>
+        <div class="comp-note">
+          本平台共收录 267 个 ASHRAE 34 编号条目作为行业知识图谱，其中 48 款标注为「埃美泽主营供应」可快速询价发货；其余历史受控与特种研究型号仅供工程师查阅与替代追溯。
+        </div>
+      </div>
+      <div class="compare-footer-bar">
+        <button id="btnCompanySupply" class="btn-outline" type="button">浏览 48 款主营供应目录</button>
+        <button id="btnCompanyContact" class="btn-primary" type="button">📞 联系方经理 (18767061234)</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js?v=20261225k"></script>
+  <script type="module" src="./app.js?v=20261225m"></script>
 </body>
 </html>

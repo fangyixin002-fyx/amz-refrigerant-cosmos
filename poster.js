@@ -288,3 +288,199 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
 }
+
+function wrapText(ctx, text, x, y, maxW, lineH, maxLines = 2) {
+  const str = String(text || "-");
+  let line = "";
+  let cy = y;
+  let count = 0;
+  for (let i = 0; i < str.length; i++) {
+    const test = line + str[i];
+    if (ctx.measureText(test).width > maxW && line) {
+      count++;
+      if (count >= maxLines) {
+        ctx.fillText(line.slice(0, -1) + "…", x, cy);
+        return;
+      }
+      ctx.fillText(line, x, cy);
+      line = str[i];
+      cy += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, cy);
+}
+
+// Export Apple-styled 1200x1640 Engineering & Procurement Comparison Report (PNG)
+export async function generateCompareReport({ a, b, lang = "zh", qrSrc = "./assets/wechat-qr.jpg" }) {
+  const W = 1200;
+  const H = 1640;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  const qrImg = await new Promise((resolve) => {
+    if (!qrSrc) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = qrSrc;
+  });
+
+  // Apple Midnight Ink backdrop
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.22, 40, W * 0.5, H * 0.5, 1200);
+  bg.addColorStop(0, "#121b30");
+  bg.addColorStop(0.55, "#090c14");
+  bg.addColorStop(1, "#04060a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Header
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#64d2ff";
+  ctx.font = "600 22px -apple-system, 'SF Pro Display', 'PingFang SC', sans-serif";
+  ctx.fillText(lang === "en" ? "ZHEJIANG AMZ NEW MATERIALS · ENGINEERING COMPARISON REPORT" : "浙江埃美泽新材料有限公司 · 制冷剂选型对比报告", 64, 82);
+
+  ctx.fillStyle = "#f5f5f7";
+  ctx.font = "700 54px -apple-system, 'SF Pro Display', 'PingFang SC', sans-serif";
+  ctx.fillText(`${a.code}  vs  ${b.code}`, 64, 152);
+
+  ctx.fillStyle = "rgba(235, 235, 245, 0.62)";
+  ctx.font = "400 22px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillText(
+    lang === "en"
+      ? `Standard: ASHRAE 34-2024 & IPCC AR5 (100-yr GWP) · Generated ${new Date().toISOString().slice(0, 10)}`
+      : `数据基准：ASHRAE 34-2024 / IPCC AR5 (100年期 GWP) · 生成日期 ${new Date().toISOString().slice(0, 10)}`,
+    64,
+    196
+  );
+
+  // Objective summary card
+  const hiGwp = Math.max(a.gwp, b.gwp);
+  const loGwp = Math.min(a.gwp, b.gwp);
+  const dropPct = hiGwp > 0 ? (((hiGwp - loGwp) / hiGwp) * 100).toFixed(1) : "0.0";
+  const lowerItem = a.gwp <= b.gwp ? a : b;
+  const higherItem = a.gwp > b.gwp ? a : b;
+  const safetyDiff = a.safety !== b.safety;
+
+  roundRect(ctx, 64, 232, W - 128, 128, 24);
+  ctx.fillStyle = "rgba(10, 132, 255, 0.14)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(10, 132, 255, 0.42)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#7ac0ff";
+  ctx.font = "700 24px -apple-system, 'PingFang SC', sans-serif";
+  const headline =
+    a.gwp === b.gwp
+      ? (lang === "en" ? "Equal 100-yr GWP (IPCC AR5)" : `两者 100 年期 GWP 相同（均为 ${a.gwp}，IPCC AR5 基准）`)
+      : (lang === "en"
+          ? `${lowerItem.code} reduces 100-yr GWP by ${dropPct}% vs ${higherItem.code} (IPCC AR5)`
+          : `${lowerItem.code} 较 ${higherItem.code} 的 100 年期 GWP 降低 ${dropPct}%（${higherItem.gwp} → ${lowerItem.gwp}，AR5 基准）`);
+  ctx.fillText(headline, 94, 282);
+
+  ctx.fillStyle = safetyDiff ? "#f5c26b" : "rgba(245, 245, 247, 0.85)";
+  ctx.font = "500 21px -apple-system, 'PingFang SC', sans-serif";
+  const subNote = safetyDiff
+    ? (lang === "en"
+        ? `Caution: Safety class differs (${a.safety} vs ${b.safety}). Check ASHRAE 15 & OEM compatibility—do not drop-in without qualification.`
+        : `注意：安全等级存在差异（${a.safety} vs ${b.safety}），不可仅凭 GWP 判定替代，须核查设备适配条件与安全规范。`)
+    : (lang === "en"
+        ? `Both share ASHRAE ${a.safety}. Still verify glide, oil, TXV & OEM approval before any retrofit.`
+        : `两者同为 ASHRAE ${a.safety} 安全等级，选型或改造仍须核查温度滑移、冷冻油、膨胀阀及原厂确认。`);
+  wrapText(ctx, subNote, 94, 326, W - 188, 30, 1);
+
+  // Comparison Matrix Table
+  const glideFmt = (x) => (x.glide === null || x.glide === undefined ? (lang === "en" ? "Pending" : "待核实") : x.glide === 0 ? (lang === "en" ? "0 °C (Pure/Azeo)" : "0 °C（纯质/共沸）") : `${x.glide} °C`);
+  const supplyFmt = (x) => (x.catalogRole === "amz_supply" ? (lang === "en" ? "AMZ Core Supply" : "埃美泽主营供应") : x.catalogRole === "specialty_fluid" ? (lang === "en" ? "Specialty Fluid" : "特种工质/原料") : (lang === "en" ? "Reference Only" : "历史/知识参考"));
+  const directFmt = (x) => (x.replacement?.allowDirectDropIn ? (lang === "en" ? "Qualified" : "可评估") : (lang === "en" ? "No Direct Drop-In" : "不可直接混充/直替"));
+
+  const rows = [
+    [lang === "en" ? "100-yr GWP (AR5)" : "GWP (AR5 100年)", String(a.gwp), String(b.gwp), a.gwp !== b.gwp],
+    ["ODP", String(a.odp), String(b.odp), a.odp !== b.odp],
+    [lang === "en" ? "ASHRAE Safety" : "ASHRAE 安全等级", a.safety, b.safety, safetyDiff],
+    [lang === "en" ? "Temp Glide" : "温度滑移 (Glide)", glideFmt(a), glideFmt(b), glideFmt(a) !== glideFmt(b)],
+    [lang === "en" ? "Boiling Pt / Crit T" : "沸点 / 临界温度", `${a.bp}°C / ${a.ct}°C`, `${b.bp}°C / ${b.ct}°C`, Math.abs(a.bp - b.bp) > 5],
+    [lang === "en" ? "Replacement Class" : "替代边界分类", lang === "en" ? (a.replacement?.badgeEn || "-") : (a.replacement?.badgeCn || "-"), lang === "en" ? (b.replacement?.badgeEn || "-") : (b.replacement?.badgeCn || "-"), true],
+    [lang === "en" ? "Direct Drop-In?" : "是否允许直接替换", directFmt(a), directFmt(b), false],
+    [lang === "en" ? "Equipment Needs" : "设备适配条件", lang === "en" ? (a.replacement?.equipEn || "-") : (a.replacement?.equipCn || "-"), lang === "en" ? (b.replacement?.equipEn || "-") : (b.replacement?.equipCn || "-"), false],
+    [lang === "en" ? "AMZ Supply Status" : "埃美泽供应状态", supplyFmt(a), supplyFmt(b), false],
+    [lang === "en" ? "Data Verification" : "数据核验与来源", a.dataSource?.verification === "verified" ? "核心核验 · AR5" : "目录参考 · 核对SDS", b.dataSource?.verification === "verified" ? "核心核验 · AR5" : "目录参考 · 核对SDS", false],
+  ];
+
+  const tableX = 64;
+  const tableW = W - 128;
+  let ty = 390;
+
+  // Table header
+  roundRect(ctx, tableX, ty, tableW, 56, 14);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.fill();
+  ctx.font = "700 22px -apple-system, 'SF Pro Display', 'PingFang SC', sans-serif";
+  ctx.fillStyle = "rgba(235, 235, 245, 0.72)";
+  ctx.fillText(lang === "en" ? "Metric" : "工程与采购指标", tableX + 24, ty + 36);
+  ctx.fillStyle = "#64d2ff";
+  ctx.fillText(a.code, tableX + 310, ty + 36);
+  ctx.fillStyle = "#f5c26b";
+  ctx.fillText(b.code, tableX + 695, ty + 36);
+  ty += 68;
+
+  rows.forEach(([label, va, vb, diff], idx) => {
+    const isTall = idx === 5 || idx === 7;
+    const rh = isTall ? 104 : 68;
+    roundRect(ctx, tableX, ty, tableW, rh, 14);
+    ctx.fillStyle = diff ? "rgba(100, 210, 255, 0.07)" : "rgba(255, 255, 255, 0.035)";
+    ctx.fill();
+    ctx.strokeStyle = diff ? "rgba(100, 210, 255, 0.24)" : "rgba(255, 255, 255, 0.06)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.font = "600 20px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillStyle = "rgba(235, 235, 245, 0.70)";
+    ctx.fillText(label, tableX + 24, ty + 40);
+
+    ctx.font = isTall ? "500 18px -apple-system, 'PingFang SC', sans-serif" : "700 22px -apple-system, 'SF Pro Display', 'PingFang SC', sans-serif";
+    ctx.fillStyle = "#f5f5f7";
+    wrapText(ctx, va, tableX + 310, ty + (isTall ? 36 : 41), 360, 28, isTall ? 3 : 1);
+    wrapText(ctx, vb, tableX + 695, ty + (isTall ? 36 : 41), 360, 28, isTall ? 3 : 1);
+    ty += rh + 10;
+  });
+
+  // Footer Brand + QR Procurement Card
+  const footY = H - 295;
+  roundRect(ctx, 64, footY, W - 128, 224, 26);
+  ctx.fillStyle = "rgba(24, 27, 36, 0.94)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#f5f5f7";
+  ctx.font = "700 30px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillText("浙江埃美泽新材料有限公司", 98, footY + 60);
+  ctx.fillStyle = "rgba(235, 235, 245, 0.65)";
+  ctx.font = "500 21px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillText("埃美泽 · 巨化制冷剂核心渠道 · 浙江衢州 · 现货钢瓶/吨桶/ISO罐箱供应", 98, footY + 98);
+  ctx.fillStyle = "#64d2ff";
+  ctx.font = "700 28px -apple-system, 'SF Pro Display', 'PingFang SC', sans-serif";
+  ctx.fillText("询价与技术选型专线：18767061234 方经理", 98, footY + 148);
+  ctx.fillStyle = "rgba(235, 235, 245, 0.50)";
+  ctx.font = "400 18px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillText("免责声明：本对比表基于 ASHRAE 34 / IPCC AR5 公开参考值生成，实际替换与施工须以设备原厂手册与产品 SDS 为准。", 98, footY + 190);
+
+  if (qrImg) {
+    const qSize = 180;
+    const qx = W - 64 - qSize - 24;
+    const qy = footY + 22;
+    roundRect(ctx, qx, qy, qSize, qSize, 18);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.drawImage(qrImg, qx + 10, qy + 10, qSize - 20, qSize - 20);
+  }
+
+  return canvas.toDataURL("image/png");
+}
