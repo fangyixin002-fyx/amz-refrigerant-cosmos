@@ -26,6 +26,7 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg-void);
   color: var(--text-main);
@@ -33,6 +34,54 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+}
+
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: radial-gradient(circle at 50% 42%, #0a1c42 0%, #030816 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.boot-splash.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boot-ring {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(56, 189, 248, 0.22);
+  border-top-color: #22f5d6;
+  animation: bootSpin 0.85s linear infinite;
+}
+
+@keyframes bootSpin {
+  to { transform: rotate(360deg); }
+}
+
+.boot-brand {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #e2f1ff;
+}
+
+.boot-sub {
+  font-size: 12px;
+  color: #8ba6c7;
+}
+
+.rot-toggle-fab {
+  display: none;
 }
 
 #cosmosCanvas {
@@ -1647,8 +1696,34 @@ html, body {
   pointer-events: none;
 }
 
-/* --- RESPONSIVE MOBILE --- */
+/* --- RESPONSIVE MOBILE (60FPS GPU-Friendly + Dedicated Ergonomic Phone UI) --- */
 @media (max-width: 768px) {
+  /* Disable heavy real-time backdrop-filter blur over live 60fps WebGL on mobile GPUs */
+  .brand-cluster,
+  .glass-pill,
+  .glass-icon-btn,
+  .filter-chip,
+  .rot-pad,
+  .rot-toggle-fab,
+  .mode-dock,
+  .dock-secondary-btn,
+  .ignite-star-btn,
+  .brightness-popover,
+  .toast,
+  .modal-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .brand-cluster,
+  .glass-pill,
+  .glass-icon-btn,
+  .filter-chip,
+  .mode-dock,
+  .dock-secondary-btn {
+    background: rgba(7, 17, 38, 0.88);
+  }
+
   .hud-top {
     padding: max(10px, env(safe-area-inset-top)) 12px 8px;
   }
@@ -1679,47 +1754,84 @@ html, body {
     right: 12px;
     transform: none;
     max-width: none;
+    -webkit-overflow-scrolling: touch;
   }
   .color-legend {
     display: none;
   }
-  .rot-pad {
-    right: 10px;
-    bottom: 136px;
-    width: 122px;
-    padding: 7px;
+
+  /* Collapsible 360° control pad on mobile: keeps 100% of the 3D cosmos unobstructed! */
+  .rot-toggle-fab {
+    display: inline-flex;
+    align-items: center;
     gap: 5px;
+    position: fixed;
+    right: 10px;
+    bottom: calc(114px + env(safe-area-inset-bottom));
+    z-index: 23;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(7, 18, 42, 0.90);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    color: #dbeafe;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: var(--font-sans);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+  }
+  .rot-toggle-fab.open {
+    border-color: var(--cyan);
+    background: rgba(14, 48, 72, 0.94);
+    color: #ffffff;
+  }
+  .rot-pad {
+    display: none;
+    right: 10px;
+    bottom: calc(158px + env(safe-area-inset-bottom));
+    width: 136px;
+    padding: 9px;
+    gap: 6px;
+    background: rgba(6, 16, 38, 0.95);
+    border-color: rgba(56, 189, 248, 0.42);
+  }
+  .rot-pad.mobile-open {
+    display: flex;
   }
   .rot-btn {
-    height: 26px;
-    font-size: 11px;
+    height: 30px;
+    font-size: 12px;
   }
   .stage-hint {
     display: none;
   }
   .hud-bottom {
     flex-direction: column;
-    gap: 8px;
-    padding: 8px 10px max(12px, env(safe-area-inset-bottom));
+    gap: 7px;
+    padding: 6px 10px max(10px, env(safe-area-inset-bottom));
   }
   .mode-dock {
     width: 100%;
     justify-content: space-between;
+    padding: 4px;
   }
   .mode-btn {
     flex: 1;
     justify-content: center;
-    padding: 8px 6px;
+    padding: 7px 4px;
     font-size: 12px;
     gap: 4px;
   }
   .action-dock {
     width: 100%;
+    gap: 8px;
   }
   .dock-secondary-btn, .ignite-star-btn {
     flex: 1;
-    height: 40px;
+    height: 38px;
     justify-content: center;
+    font-size: 13px;
   }
   .detail-sheet {
     align-items: flex-end;
@@ -1727,13 +1839,47 @@ html, body {
   }
   .sheet-card {
     width: 100%;
-    max-height: 82vh;
+    max-height: 84dvh;
     margin-right: 0;
     border-radius: 24px 24px 0 0;
-    animation: slideInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: slideInUp 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sheet-body, .search-results, .compare-body {
+    -webkit-overflow-scrolling: touch;
   }
   .sheet-handle {
     display: block;
+  }
+  #searchModal {
+    align-items: flex-start;
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .search-panel {
+    max-height: 76dvh;
+  }
+  .compare-panel {
+    width: 96vw;
+    max-height: 88dvh;
+  }
+  .compare-picker-bar {
+    grid-template-columns: 1fr 34px 1fr;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .cmp-swap-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+  .cmp-select {
+    font-size: 12px;
+    height: 34px;
+    padding: 0 6px;
+  }
+  .cmp-filter-input {
+    font-size: 11px;
+    height: 28px;
+    padding: 0 8px;
   }
 }
 
@@ -1750,49 +1896,62 @@ html, body {
   .top-actions {
     width: 100%;
     justify-content: space-between;
-    gap: 5px;
+    gap: 6px;
+  }
+  #btnSound {
+    display: none;
   }
   .contact-cta-pill {
     flex: 1;
     justify-content: center;
     height: 34px;
-    font-size: 11.5px;
-    padding: 0 8px;
+    font-size: 12px;
+    padding: 0 10px;
   }
   .brightness-pill {
     height: 34px;
-    padding: 0 8px;
-    font-size: 11px;
+    padding: 0 9px;
+    font-size: 11.5px;
   }
   .brightness-popover {
-    right: -40px;
+    right: -36px;
     width: 224px;
+    background: rgba(7, 17, 38, 0.96);
   }
   .glass-icon-btn {
-    width: 32px;
+    width: 34px;
     height: 34px;
   }
   .filter-bar {
-    top: 94px;
+    top: 90px;
     left: 10px;
     right: 10px;
   }
-  .rot-pad {
-    right: 8px;
-    bottom: 128px;
-    width: 112px;
-    padding: 6px;
+  .filter-chip {
+    padding: 5px 11px;
+    font-size: 11.5px;
   }
   .contact-panel {
-    padding: 22px 16px 20px;
+    width: 94vw;
+    padding: 20px 16px 20px;
   }
   .contact-phone-card {
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+    gap: 10px;
+  }
+  .cp-actions {
+    width: 100%;
+  }
+  .cp-btn {
+    flex: 1;
+    height: 36px;
+    font-size: 13px;
   }
   .qr-frame {
-    width: 186px;
-    height: 186px;
+    width: 196px;
+    height: 196px;
   }
 }
 

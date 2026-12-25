@@ -1,7 +1,7 @@
-import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225f";
-import { CosmosEngine } from "./engine3d.js?v=20261225f";
-import { soundEngine } from "./audio.js?v=20261225f";
-import { generateBrandPoster } from "./poster.js?v=20261225f";
+import { REFRIGERANTS } from "./data/refrigerants.js?v=20261225g";
+import { CosmosEngine } from "./engine3d.js?v=20261225g";
+import { soundEngine } from "./audio.js?v=20261225g";
+import { generateBrandPoster } from "./poster.js?v=20261225g";
 
 // --- Bilingual Dictionary ---
 const I18N = {
@@ -16,6 +16,7 @@ const I18N = {
     filterNatural: "自然工质",
     hint: "任意方向 360° 拖拽控向 · 右下角切换旋转方向与速度 · 点击探索物性 ✨",
     rotTitle: "360° 立体控向",
+    rotShort: "控向",
     spdSlow: "极慢",
     spdGentle: "舒缓",
     spdCruise: "巡航",
@@ -81,6 +82,7 @@ const I18N = {
     filterNatural: "Natural",
     hint: "Drag any 360° direction · Steer spin axis & slow speed · Tap any molecule ✨",
     rotTitle: "360° Orbit",
+    rotShort: "360°",
     spdSlow: "Slow",
     spdGentle: "Calm",
     spdCruise: "Cruise",
@@ -191,11 +193,21 @@ const heroPool = REFRIGERANTS.filter((r) => r.featured && r.gwp < 700);
 state.luckyItem = heroPool[Math.floor(Math.random() * heroPool.length)] || REFRIGERANTS[0];
 
 // --- Init 3D Engine ---
+const bootSplash = document.getElementById("bootSplash");
+function dismissSplash() {
+  if (bootSplash && !bootSplash.classList.contains("fade-out")) {
+    bootSplash.classList.add("fade-out");
+    setTimeout(() => bootSplash.remove(), 420);
+  }
+}
+setTimeout(dismissSplash, 3500);
+
 const canvas = document.getElementById("cosmosCanvas");
 const engine = new CosmosEngine(canvas, REFRIGERANTS, {
   onSelectItem: (item) => openDetail(item),
   onIgniteStar: () => openStarModal(),
   onDirectionChange: (info) => updateRotPadUI(info),
+  onReady: () => dismissSplash(),
 });
 engine.setExplored(state.explored);
 
@@ -805,6 +817,23 @@ document.getElementById("btnDownloadPoster").addEventListener("click", async () 
   a.remove();
   showToast(state.lang === "en" ? "HD Poster saved!" : "含方经理二维码的专属高清海报已生成并下载 ✨");
 });
+
+// Mobile Collapsible 360° Rotation Pad Toggle
+const btnRotToggle = document.getElementById("btnRotToggle");
+const rotPadEl = document.getElementById("rotPad");
+if (btnRotToggle && rotPadEl) {
+  btnRotToggle.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = rotPadEl.classList.toggle("mobile-open");
+    btnRotToggle.classList.toggle("open", isOpen);
+    soundEngine.playChime(isOpen ? 587.33 : 440, 0.06);
+  });
+  rotPadEl.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", () => {
+    rotPadEl.classList.remove("mobile-open");
+    btnRotToggle.classList.remove("open");
+  });
+}
 
 // 3D Directional Rotation Control Pad Wiring
 document.querySelectorAll(".rot-btn[data-dir]").forEach((btn) => {

@@ -79,8 +79,8 @@ function createAtomBadgeTexture(symbol, atomicNum, accentHex) {
   return tex;
 }
 
-function createChemTechDialTexture() {
-  const s = 1024;
+function createChemTechDialTexture(compact = false) {
+  const s = compact ? 512 : 1024;
   const c = document.createElement("canvas");
   c.width = s;
   c.height = s;
@@ -91,6 +91,7 @@ function createChemTechDialTexture() {
   ctx.clearRect(0, 0, s, s);
   ctx.save();
   ctx.translate(cx, cy);
+  if (compact) ctx.scale(0.5, 0.5);
 
   // Outer precision spectrometer ticks (72 ticks)
   for (let i = 0; i < 72; i++) {
@@ -173,9 +174,9 @@ function createChemTechDialTexture() {
   return tex;
 }
 
-function createLabelTexture(code, colorHex, featured) {
-  const w = featured ? 320 : 256;
-  const h = featured ? 96 : 76;
+function createLabelTexture(code, colorHex, featured, compact = false) {
+  const w = compact ? (featured ? 192 : 144) : (featured ? 320 : 256);
+  const h = compact ? (featured ? 58 : 44) : (featured ? 96 : 76);
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -184,17 +185,20 @@ function createLabelTexture(code, colorHex, featured) {
   ctx.clearRect(0, 0, w, h);
 
   // Pure floating low-glare holographic typography — crisp, eye-friendly, zero boxes!
-  const fontSize = featured
-    ? code.length > 8 ? 35 : code.length > 6 ? 40 : 45
-    : code.length > 8 ? 25 : 29;
+  const scaleK = compact ? 0.6 : 1.0;
+  const fontSize = Math.round(
+    (featured
+      ? code.length > 8 ? 35 : code.length > 6 ? 40 : 45
+      : code.length > 8 ? 25 : 29) * scaleK
+  );
   ctx.font = `${featured ? 700 : 600} ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
   // Subtle dark shadow for razor-sharp readability without bright neon bloom glare
   ctx.shadowColor = "rgba(2, 6, 18, 0.92)";
-  ctx.shadowBlur = featured ? 6 : 4;
-  ctx.lineWidth = featured ? 2.5 : 2;
+  ctx.shadowBlur = (featured ? 6 : 4) * scaleK;
+  ctx.lineWidth = (featured ? 2.5 : 2) * scaleK;
   ctx.strokeStyle = "rgba(3, 8, 22, 0.72)";
   ctx.strokeText(code, w / 2, h / 2 + 1);
 
@@ -245,6 +249,8 @@ export class CosmosEngine {
     this.onSelectItem = callbacks.onSelectItem || (() => {});
     this.onIgniteStar = callbacks.onIgniteStar || (() => {});
     this.onDirectionChange = callbacks.onDirectionChange || (() => {});
+    this.onReady = callbacks.onReady || (() => {});
+    this._readyFired = false;
 
     this.mode = "sphere";
     this.filterFn = () => true;
@@ -256,17 +262,23 @@ export class CosmosEngine {
     this.time = 0;
     this.clock = new THREE.Clock();
     this.supernovaWave = -1;
+    this._pausedByVisibility = false;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
+    this.isMobile =
+      this.width <= 768 ||
+      /Android|iPhone|iPad|iPod|MicroMessenger|Mobile/i.test(navigator.userAgent);
+    // Direct single-pass WebGL on mobile (eliminates 12-pass UnrealBloomPass GPU stalls for 60fps!)
+    this.useComposer = !this.isMobile;
 
-    // 1. Scene, PerspectiveCamera, WebGLRenderer, UnrealBloom Post-Processing
+    // 1. Scene, PerspectiveCamera, WebGLRenderer (+ Adaptive Post-Processing)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x030816);
-    this.scene.fog = new THREE.FogExp2(0x030816, 0.0145);
+    this.scene.fog = new THREE.FogExp2(0x030816, this.isMobile ? 0.0155 : 0.0145);
 
-    this.baseCamZ = this.width < 768 ? 36 : 30.5;
-    this.camera = new THREE.PerspectiveCamera(46, this.width / this.height, 0.1, 200);
+    this.baseCamZ = this.width < 768 ? 35.0 : 30.5;
+    this.camera = new THREE.PerspectiveCamera(this.width < 768 ? 48 : 46, this.width / this.height, 0.1, 180);
     this.camera.position.set(0, 0, this.baseCamZ);
     this.targetCamZ = this.baseCamZ;
     this.targetCamY = 0;
@@ -274,24 +286,29 @@ export class CosmosEngine {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
-      powerPreference: "high-performance",
+      powerPreference: this.isMobile ? "default" : "high-performance",
       alpha: false,
     });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.25 : 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.84;
+    this.renderer.toneMappingExposure = 0.96;
 
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(this.width, this.height),
-      0.16, // calm refined micro-glow (no text glare)
-      0.32,
-      0.72
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    if (this.useComposer) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, Math.floor(this.width * 0.5)), Math.max(1, Math.floor(this.height * 0.5))),
+        0.24,
+        0.34,
+        0.58
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    } else {
+      this.composer = null;
+      this.bloomPass = null;
+    }
 
     // 2. Free 360° Quaternion Rotation State (No polar lock! User controls exact direction & slow speed!)
     this.autoRotateEnabled = true;
@@ -399,10 +416,12 @@ export class CosmosEngine {
     this.brightness = val;
     const t = (val - 0.2) / 0.8; // 0 (20%) .. 1 (100%); default 0.62 => t=0.525 (Medium)
 
-    this.renderer.toneMappingExposure = 0.78 + t * 0.36;
-    this.bloomPass.strength = 0.12 + t * 0.30;
-    this.bloomPass.radius = 0.28 + t * 0.20;
-    this.bloomPass.threshold = 0.76 - t * 0.36;
+    this.renderer.toneMappingExposure = (this.useComposer ? 0.78 : 0.86) + t * 0.36;
+    if (this.bloomPass) {
+      this.bloomPass.strength = 0.12 + t * 0.30;
+      this.bloomPass.radius = 0.28 + t * 0.20;
+      this.bloomPass.threshold = 0.76 - t * 0.36;
+    }
 
     const lightMult = 0.72 + t * 0.76;
     const emissiveMult = 0.76 + t * 0.94;
@@ -415,10 +434,11 @@ export class CosmosEngine {
     if (this.lightViolet) this.lightViolet.intensity = 15 * lightMult;
 
     if (this.carbonMat) this.carbonMat.emissiveIntensity = 0.42 * emissiveMult;
-    if (this.fCoreMat) this.fCoreMat.emissiveIntensity = 0.40 * emissiveMult;
+    if (this.fCoreMat) this.fCoreMat.emissiveIntensity = (this.useComposer ? 0.40 : 0.54) * emissiveMult;
     if (this.bondMat) this.bondMat.emissiveIntensity = 0.36 * emissiveMult;
     if (this.hexAtomMat) this.hexAtomMat.emissiveIntensity = 0.36 * emissiveMult;
     if (this.orbMat) this.orbMat.emissiveIntensity = 0.20 * emissiveMult;
+    if (this.mobileCoreHaloMat) this.mobileCoreHaloMat.opacity = Math.min(0.45, 0.16 + t * 0.22);
     if (this.hudDialMat) this.hudDialMat.opacity = Math.min(0.75, 0.32 + t * 0.34);
     if (this.starCoronaMat) this.starCoronaMat.opacity = Math.min(0.65, 0.22 + t * 0.30);
     if (this.starfieldMat) this.starfieldMat.opacity = Math.min(0.78, 0.32 + t * 0.38);
@@ -452,7 +472,7 @@ export class CosmosEngine {
   }
 
   _buildDeepSpaceStarfield() {
-    const count = 2400;
+    const count = this.isMobile ? 650 : 2400;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const palette = [
@@ -491,7 +511,7 @@ export class CosmosEngine {
   }
 
   _buildCryoSnow() {
-    const count = 1600;
+    const count = this.isMobile ? 260 : 1600;
     const pos = new Float32Array(count * 3);
     const speeds = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -539,7 +559,7 @@ export class CosmosEngine {
       roughness: 0.18,
     });
     const carbonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.68, 32, 32),
+      new THREE.SphereGeometry(0.68, this.isMobile ? 16 : 32, this.isMobile ? 16 : 32),
       this.carbonMat
     );
     this.moleculeGroup.add(carbonMesh);
@@ -602,7 +622,10 @@ export class CosmosEngine {
       const fPos = dir.clone().multiplyScalar(bondLen);
 
       // Solid metallic-cyan Fluorine nucleus sphere
-      const fAtom = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 24), fCoreMat);
+      const fAtom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.4, this.isMobile ? 12 : 24, this.isMobile ? 12 : 24),
+        fCoreMat
+      );
       fAtom.position.copy(fPos);
       this.moleculeGroup.add(fAtom);
 
@@ -699,7 +722,7 @@ export class CosmosEngine {
     });
 
     // 1e. Equatorial Chemistry Holographic Telemetry Spectrometer Dial ("9·F·18.998 | C-F4 · 109.5°")
-    const dialTex = createChemTechDialTexture();
+    const dialTex = createChemTechDialTexture(this.isMobile);
     this.hudDialMat = new THREE.MeshBasicMaterial({
       map: dialTex,
       transparent: true,
@@ -715,6 +738,21 @@ export class CosmosEngine {
     hudDial.rotation.x = Math.PI / 2;
     this.hudDial = hudDial;
     this.crystalSubgroup.add(hudDial);
+
+    // Lightweight additive glow halo on mobile (replaces expensive multi-pass bloom at 0 GPU cost!)
+    if (!this.useComposer) {
+      this.mobileCoreHaloMat = new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0x1dd6c0,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const haloSp = new THREE.Sprite(this.mobileCoreHaloMat);
+      haloSp.scale.set(6.8, 6.8, 1);
+      this.crystalSubgroup.add(haloSp);
+    }
 
     this.coreGroup.add(this.crystalSubgroup);
 
@@ -910,7 +948,7 @@ export class CosmosEngine {
 
     // D. GWP ORBITAL GALAXY GUIDE
     const galG = new THREE.Group();
-    const gCount = 4200;
+    const gCount = this.isMobile ? 900 : 4200;
     const gPos = new Float32Array(gCount * 3);
     const gCol = new Float32Array(gCount * 3);
     const cCore = new THREE.Color("#22f5d6");
@@ -1048,7 +1086,7 @@ export class CosmosEngine {
       const galY = ((i % 9) - 4) * 0.28 * (1.25 - galR / 18);
       const galaxy = new THREE.Vector3(Math.cos(galAng) * galR, galY, Math.sin(galAng) * galR);
 
-      const tex = createLabelTexture(item.code, colorHex, item.featured);
+      const tex = createLabelTexture(item.code, colorHex, item.featured, this.isMobile);
       const spMat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
@@ -1139,7 +1177,7 @@ export class CosmosEngine {
     this.rootGroup.add(this.shockwave);
     this.shockwaveAge = -1;
 
-    const fCount = 420;
+    const fCount = this.isMobile ? 140 : 420;
     const fPos = new Float32Array(fCount * 3);
     const fCol = new Float32Array(fCount * 3);
     this.fwVels = [];
@@ -1278,10 +1316,25 @@ export class CosmosEngine {
       this.width = window.innerWidth;
       this.height = window.innerHeight;
       this.camera.aspect = this.width / this.height;
+      this.camera.fov = this.width < 768 ? 48 : 46;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(this.width, this.height);
-      this.composer.setSize(this.width, this.height);
-      this.bloomPass.setSize(this.width, this.height);
+      if (this.composer) {
+        this.composer.setSize(this.width, this.height);
+      }
+      if (this.bloomPass) {
+        this.bloomPass.setSize(
+          Math.max(1, Math.floor(this.width * 0.5)),
+          Math.max(1, Math.floor(this.height * 0.5))
+        );
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      this._pausedByVisibility = document.hidden;
+      if (!document.hidden) {
+        this.clock.getDelta();
+      }
     });
 
     const updatePointer = (clientX, clientY) => {
@@ -1348,14 +1401,35 @@ export class CosmosEngine {
       }
 
       const hits = this.raycaster.intersectObjects(this.clickableSprites, false);
-      const valid = hits.find((h) => {
+      let valid = hits.find((h) => {
         const nd = this.nodes[h.object.userData.nodeIndex];
-        return nd && (nd.matched || nd.sprite.material.opacity > 0.25);
+        return nd && nd.sprite.visible && (nd.matched || nd.sprite.material.opacity > 0.25);
       });
-      if (valid) {
-        const item = valid.object.userData.item;
-        this.focusOn(item);
-        this.onSelectItem(item);
+      let pickedItem = valid ? valid.object.userData.item : null;
+
+      // Mobile finger-tap forgiveness: pick nearest front visible node within 28px if exact sprite missed
+      if (!pickedItem && this.isMobile) {
+        let bestDist = 28;
+        const proj = new THREE.Vector3();
+        for (let i = 0; i < this.nodes.length; i++) {
+          const nd = this.nodes[i];
+          if (!nd.sprite.visible || !nd.matched) continue;
+          proj.copy(nd.sprite.position).applyQuaternion(this.rootGroup.quaternion);
+          if (proj.z < -2) continue;
+          proj.project(this.camera);
+          const sx = (proj.x * 0.5 + 0.5) * this.width;
+          const sy = (-proj.y * 0.5 + 0.5) * this.height;
+          const dist = Math.hypot(sx - x, sy - y);
+          if (dist < bestDist) {
+            bestDist = dist;
+            pickedItem = nd.item;
+          }
+        }
+      }
+
+      if (pickedItem) {
+        this.focusOn(pickedItem);
+        this.onSelectItem(pickedItem);
       }
     };
 
@@ -1370,6 +1444,8 @@ export class CosmosEngine {
         moveDrag(e.clientX, e.clientY);
         return;
       }
+      // Skip expensive hover raycasting on touch/mobile devices
+      if (this.isMobile) return;
       if (e.target !== this.canvas) {
         this.hoveredId = null;
         this.starHovered = false;
@@ -1458,6 +1534,7 @@ export class CosmosEngine {
 
   _loop() {
     this._raf = requestAnimationFrame(this._loop);
+    if (this._pausedByVisibility) return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.time += dt;
 
@@ -1583,37 +1660,50 @@ export class CosmosEngine {
 
       if (nd.selectHold > 0) nd.selectHold = Math.max(0, nd.selectHold - dt);
 
-      nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
-
-      // Enlarge cleanly when hovered or selected; slowly ease back to 1.0x when mouse moves away!
-      const targetBoost = isHov
-        ? isSel
-          ? 1.72
-          : 1.58
-        : nd.selectHold > 0
-          ? 1.66
-          : 1.0 + nd.pulse * 0.22;
-      const scaleRate =
-        targetBoost > nd.currentBoost
-          ? 1 - Math.exp(-10.5 * dt) // brisk enlarge
-          : 1 - Math.exp(-1.85 * dt); // slow, silky recovery after mouse moves away
-      nd.currentBoost += (targetBoost - nd.currentBoost) * scaleRate;
-      nd.sprite.scale.set(nd.baseScaleX * nd.currentBoost, nd.baseScaleY * nd.currentBoost, 1);
-
       // Gentle 3D depth-based opacity scaled by live brightness switcher
       this._tmpWorldPos.copy(nd.pos).applyQuaternion(this.rootGroup.quaternion);
       const depthT = THREE.MathUtils.clamp((this._tmpWorldPos.z + 10.5) / 21.0, 0, 1);
-      const baseOp = nd.matched
-        ? nd.item.featured
-          ? (0.34 + depthT * 0.44) * this.labelOpacityScale
-          : (0.19 + depthT * 0.37) * this.labelOpacityScale
-        : 0.06;
-      const targetOp =
-        isHov || nd.selectHold > 0 || nd.pulse > 0.15
-          ? Math.min(0.98, 0.92 * Math.max(0.92, this.labelOpacityScale))
-          : Math.min(0.95, baseOp);
-      const opRate = targetOp > nd.sprite.material.opacity ? 0.18 : 0.06;
-      nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * opRate;
+
+      // Mobile draw-call & overdraw culling: hide filtered or deep back-hemisphere minor labels!
+      const hideOnMobile =
+        this.isMobile &&
+        !isSel &&
+        !isHov &&
+        nd.selectHold <= 0 &&
+        nd.pulse <= 0.05 &&
+        (!nd.matched || (!nd.item.featured && depthT < 0.28));
+
+      nd.sprite.visible = !hideOnMobile;
+      if (!hideOnMobile) {
+        nd.sprite.position.set(nd.pos.x, nd.pos.y + 0.34, nd.pos.z);
+
+        // Enlarge cleanly when hovered or selected; slowly ease back to 1.0x when mouse moves away!
+        const targetBoost = isHov
+          ? isSel
+            ? 1.72
+            : 1.58
+          : nd.selectHold > 0
+            ? 1.66
+            : 1.0 + nd.pulse * 0.22;
+        const scaleRate =
+          targetBoost > nd.currentBoost
+            ? 1 - Math.exp(-10.5 * dt) // brisk enlarge
+            : 1 - Math.exp(-1.85 * dt); // slow, silky recovery after mouse moves away
+        nd.currentBoost += (targetBoost - nd.currentBoost) * scaleRate;
+        nd.sprite.scale.set(nd.baseScaleX * nd.currentBoost, nd.baseScaleY * nd.currentBoost, 1);
+
+        const baseOp = nd.matched
+          ? nd.item.featured
+            ? (0.34 + depthT * 0.44) * this.labelOpacityScale
+            : (0.19 + depthT * 0.37) * this.labelOpacityScale
+          : 0.06;
+        const targetOp =
+          isHov || nd.selectHold > 0 || nd.pulse > 0.15
+            ? Math.min(0.98, 0.92 * Math.max(0.92, this.labelOpacityScale))
+            : Math.min(0.95, baseOp);
+        const opRate = targetOp > nd.sprite.material.opacity ? 0.18 : 0.06;
+        nd.sprite.material.opacity += (targetOp - nd.sprite.material.opacity) * opRate;
+      }
 
       this._dummyObj.position.copy(nd.pos);
       const orbScale =
@@ -1621,7 +1711,9 @@ export class CosmosEngine {
         (nd.matched ? 1.0 : 0.3) *
         (1 + nd.pulse * 1.1 + (isExp ? 0.25 : 0) + (isSel ? 0.55 : 0));
       this._dummyObj.scale.setScalar(orbScale);
-      this._dummyObj.rotation.set(this.time + i * 0.1, this.time * 0.7 + i * 0.2, 0);
+      if (!this.isMobile) {
+        this._dummyObj.rotation.set(this.time + i * 0.1, this.time * 0.7 + i * 0.2, 0);
+      }
       this._dummyObj.updateMatrix();
       this.orbInstanced.setMatrixAt(i, this._dummyObj.matrix);
     }
@@ -1666,7 +1758,16 @@ export class CosmosEngine {
       if (this.fwLife <= 0) this.fwPoints.visible = false;
     }
 
-    // 7. Render with Real UnrealBloom!
-    this.composer.render();
+    // 7. Render: Direct single-pass WebGL on mobile (60fps!), UnrealBloom composer on desktop!
+    if (this.useComposer && this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    if (!this._readyFired) {
+      this._readyFired = true;
+      this.onReady();
+    }
   }
 }

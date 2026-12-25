@@ -10,7 +10,7 @@
   <meta property="og:description" content="267 个 ASHRAE 制冷剂 3D 交互图谱 · 物性参数/GWP/ODP/施工注意事项 · 免费自定义对比 · 询价联系 18767061234 方经理" />
   <meta name="theme-color" content="#030714" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpolygon points='20,2 36,11 36,29 20,38 4,29 4,11' stroke='%2322f5d6' stroke-width='2.5' fill='%23071430'/%3E%3Cpolygon points='20,9 30,27 10,27' stroke='%2338bdf8' stroke-width='2' fill='rgba(34,245,214,0.18)'/%3E%3Ccircle cx='20' cy='21' r='3.5' fill='%23fbbf24'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261225f" />
+  <link rel="stylesheet" href="./styles.css?v=20261225g" />
   <script type="importmap">
     {
       "imports": {
@@ -21,6 +21,13 @@
   </script>
 </head>
 <body>
+  <!-- Instant Brand Loading Splash (fades out immediately after first 3D frame renders) -->
+  <div id="bootSplash" class="boot-splash" aria-hidden="true">
+    <div class="boot-ring"></div>
+    <div class="boot-brand">浙江埃美泽新材料有限公司</div>
+    <div class="boot-sub">正在点亮 267 制冷剂 3D 分子星穹…</div>
+  </div>
+
   <!-- Fullscreen 3D Canvas Stage -->
   <canvas id="cosmosCanvas"></canvas>
 
@@ -118,8 +125,14 @@
     <span data-i18n="hint">任意方向 360° 拖拽控向 · 右下角切换旋转方向与速度 · 点击探索物性 ✨</span>
   </div>
 
+  <!-- Mobile Floating 360° Control Toggle Button (Desktop hidden, Mobile collapses 360° pad cleanly) -->
+  <button id="btnRotToggle" class="rot-toggle-fab" type="button" title="展开/收起 360° 立体控向" aria-label="360° 控向">
+    <span>🧭</span>
+    <span data-i18n="rotShort">控向</span>
+  </button>
+
   <!-- 3D Directional Rotation Control Pad (Bottom-Right) -->
-  <aside class="rot-pad" aria-label="3D Rotation Direction Controls">
+  <aside id="rotPad" class="rot-pad" aria-label="3D Rotation Direction Controls">
     <div class="rot-pad-title">
       <span data-i18n="rotTitle">360° 立体控向</span>
       <span id="rotDirLabel" class="rot-dir-badge">缓速右旋</span>
@@ -435,6 +448,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js?v=20261225f"></script>
+  <script type="module" src="./app.js?v=20261225g"></script>
 </body>
 </html>
